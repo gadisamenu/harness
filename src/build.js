@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ask, parseFiles, ledger } from './llm.js';
-import { runChecks, writeChecks, checksDir } from './gate.js';
+import { runChecks, writeChecks, checksDir, toolSigs } from './gate.js';
 import { mode, domainHints } from './modes.js';
 import { ROOT, WORK } from './paths.js';
 
@@ -19,6 +19,7 @@ ctx: { call(tool,args) -> parsed tool result (throws on tool error; transient er
        log(...), now() -> real Date. The world's virtual clock arrives as virtual_now on each delivery.
        text(obj) -> every human-written string inside obj (subject, body, messages, comments... at any depth), joined; use it to read a ticket or message instead of guessing field names. }
 Hard requirements:
+- Records often carry their own category (a kind, type, category or reason field). Read the sample records and prefer such a field over guessing intent from free text; use keyword matching on the text only as a fallback, with generous synonyms. Never hand a request to a person just because wording is unfamiliar if a category field or the tools can resolve it.
 - Time: the current time is virtual_now on the delivery (never the machine clock). Convert it to the client's time zone from the mold before counting days or comparing dates; if the mold marks the time zone as a default, keep it in one constant so it can be changed. Count days by calendar dates, not by 24-hour blocks.
 - Non-message deliveries (schedules, reports, system events): do the work the mold describes for that kind; if the mold gives none, return handled with a summary saying nothing was needed.
 - Be compact: no explanatory comments, no dead code, no unused helpers; aim for under 300 lines. Your output length is billed and capped.
@@ -73,14 +74,16 @@ export async function buildVersion({ pid, mold, tools, samples, run, issue, vers
   const builders = Promise.all(M.builders.map(agent => ask({
     stage, agent, product: pid, run, issue, maxTokens: 20000,
     system: 'You are a senior engineer. Output only complete files, each as ```file:NAME ... ```.',
-    prompt: `Implement handlers.js for this product.\n\n${CONTRACT}\n${hints.text}\nSpecification (mold, authoritative):\n${JSON.stringify(mold)}\n\nWorld tools: ${JSON.stringify(tools).slice(0, 7000)}\n\nSample tool responses: ${JSON.stringify(samples).slice(0, 7000)}\n${prev ? `\nCurrent handlers.js (change it minimally to follow the changed mold; keep behaviour for unchanged rules):\n${prev}\n\nChange order: ${changeText}` : ''}\n\nOutput exactly one file block: \`\`\`file:handlers.js`,
+    prompt: `Implement handlers.js for this product.\n\n${CONTRACT}\n${hints.text}\nSpecification (mold, authoritative):\n${JSON.stringify(mold)}\n\nWorld tools (exact names and arguments; ? = optional; call only these, with exactly these argument names):
+${toolSigs(tools)}\n\nSample tool responses: ${JSON.stringify(samples).slice(0, 7000)}\n${prev ? `\nCurrent handlers.js (change it minimally to follow the changed mold; keep behaviour for unchanged rules):\n${prev}\n\nChange order: ${changeText}` : ''}\n\nOutput exactly one file block: \`\`\`file:handlers.js`,
   }).then(async t => { let code = parseFiles(t)['handlers.js']; if (!code) { fs.mkdirSync(path.join(WORK, 'debug'), { recursive: true }); fs.writeFileSync(path.join(WORK, 'debug', `builder-${agent}-${Date.now()}.txt`), t); ledger({ kind: 'builder_no_code', product: pid, run, issue, agent, chars: t.length }); } return { agent, code, raw: t }; }).catch(e => ({ agent, error: e.message }))));
   const [exSets, cands] = await Promise.all([examiners, builders]);
   // checks: union over examiners, de-duplicated by name; unchanged-rule cases carried over on a change order
   const seen = new Set(); const cases = [...kept, ...exSets.flat()].filter(c => { const k = c.name + '|' + c.rule; if (seen.has(k)) return false; seen.add(k); return true; });
   fs.mkdirSync(checksDir(pid), { recursive: true }); fs.writeFileSync(path.join(checksDir(pid), 'checks.json'), JSON.stringify(cases, null, 1));
   let live = cands.filter(c => c.code);
-  if (!live.length) { onStage('building', 'builder returned no code; retrying once'); const a = M.builders[0]; const t = await ask({ stage, agent: a, product: pid, run, issue, maxTokens: 20000, system: 'You are a senior engineer. Output only one complete file as ```file:handlers.js ... ```.', prompt: `Implement handlers.js for this product. Reply with exactly one block starting with \`\`\`file:handlers.js and ending with \`\`\`.\n\n${CONTRACT}\n${hints.text}\nSpecification (mold):\n${JSON.stringify(mold)}\n\nWorld tools: ${JSON.stringify(tools).slice(0, 7000)}\n\nSample tool responses: ${JSON.stringify(samples).slice(0, 7000)}` }); const code = parseFiles(t)['handlers.js']; if (code) live = [{ agent: a, code }]; }
+  if (!live.length) { onStage('building', 'builder returned no code; retrying once'); const a = M.builders[0]; const t = await ask({ stage, agent: a, product: pid, run, issue, maxTokens: 20000, system: 'You are a senior engineer. Output only one complete file as ```file:handlers.js ... ```.', prompt: `Implement handlers.js for this product. Reply with exactly one block starting with \`\`\`file:handlers.js and ending with \`\`\`.\n\n${CONTRACT}\n${hints.text}\nSpecification (mold):\n${JSON.stringify(mold)}\n\nWorld tools (exact names and arguments; ? = optional; call only these, with exactly these argument names):
+${toolSigs(tools)}\n\nSample tool responses: ${JSON.stringify(samples).slice(0, 7000)}` }); const code = parseFiles(t)['handlers.js']; if (code) live = [{ agent: a, code }]; }
   if (!live.length) throw new Error('no builder returned handlers.js: ' + cands.map(c => c.agent + ':' + c.error).join('; '));
   // panel: gate every candidate, keep the one with the most passing checks (ties: first listed)
   let code = live[0].code, winner = live[0].agent;
@@ -91,14 +94,26 @@ export async function buildVersion({ pid, mold, tools, samples, run, issue, vers
     scored.sort((x, y) => y.pass - x.pass || x.money_fail - y.money_fail); code = scored[0].code; winner = scored[0].agent;
     ledger({ kind: 'panel', product: pid, run, issue, version, winner, candidates: scored.map(c => ({ agent: c.agent, passed: c.pass, total: c.total, money_failed: c.money_fail })) });
   }
+  // Gate rounds stop early: on a time budget (a fix round is skipped if the last one would not fit), when a fix gains fewer than
+  // MIN_GAIN checks, and the best-scoring code is released (a fix can make things worse; it is never shipped over a better one).
   let results = [], rounds = 0; const MAXR = changeText ? M.change_rounds : M.gate_rounds;
+  const BUDGET = 1000 * +(process.env.GATE_BUDGET_S || (changeText ? M.change_budget_s ?? 150 : M.gate_budget_s ?? 240));
+  const MIN_GAIN = +(process.env.GATE_MIN_GAIN || M.gate_min_gain || 2);
+  const g0 = Date.now(); let best = null, lastPass = -1, lastFixMs = 0, stop = '';
   for (; rounds < MAXR; rounds++) {
     fs.writeFileSync(path.join(dir, 'handlers.js'), code);
     onStage('testing', `gate round ${rounds + 1}`);
     try { results = await runChecks({ pid, dir, cases }); } catch (e) { results = [{ name: 'load', rule: '-', ok: false, fails: ['handlers.js failed to load: ' + e.message.slice(0, 200)] }]; }
-    ledger({ kind: 'gate', product: pid, run, issue, version, round: rounds + 1, passed: results.filter(r => r.ok).length, total: results.length, money_failed: results.filter(r => !r.ok && r.money).length });
+    const pass = results.filter(r => r.ok).length, moneyFail = results.filter(r => !r.ok && r.money).length;
+    ledger({ kind: 'gate', product: pid, run, issue, version, round: rounds + 1, passed: pass, total: results.length, money_failed: moneyFail });
+    if (!best || pass > best.pass || (pass === best.pass && moneyFail < best.moneyFail)) best = { code, results, pass, moneyFail };
     const bad = results.filter(r => !r.ok);
+    const left = BUDGET - (Date.now() - g0);
     if (!bad.length || rounds === MAXR - 1) break;
+    const ladder0 = M.fixer_ladder ?? [M.fixer]; const nextFixer = ladder0[Math.min(rounds, ladder0.length - 1)], prevFixer = rounds > 0 ? ladder0[Math.min(rounds - 1, ladder0.length - 1)] : null;
+    if (lastPass >= 0 && pass - lastPass < MIN_GAIN && nextFixer === prevFixer) { stop = `last fix gained ${pass - lastPass} (< ${MIN_GAIN}) and no stronger fixer is left`; break; }
+    if (left < Math.max(30000, lastFixMs)) { stop = `gate budget: ${Math.round(left / 1000)} s left, last fix took ${Math.round(lastFixMs / 1000)} s`; break; }
+    lastPass = pass; const f0 = Date.now();
     // Builder sees only rule ids and short failure reasons, never the check fixtures.
     const ladder = M.fixer_ladder ?? [M.fixer]; const fixerAgent = ladder[Math.min(rounds, ladder.length - 1)];
     if (rounds > 0 && fixerAgent !== ladder[rounds - 1]) ledger({ kind: 'escalation', product: pid, run, issue, version, round: rounds + 1, to: fixerAgent, reason: `${bad.length} checks still failing after round ${rounds}` });
@@ -110,7 +125,10 @@ export async function buildVersion({ pid, mold, tools, samples, run, issue, vers
       prompt: `${CONTRACT}\n\nSpecification:\n${JSON.stringify(mold)}\n\nYour handlers.js:\n${code}\n\nAn independent release gate failed these checks (you cannot see the checks):\n${feedback}\n\nFix handlers.js. Return the complete file but compact (no comments, no dead code). If a failure looks like a wrong expectation rather than a bug, follow the specification. Output one block: \`\`\`file:handlers.js`,
     }))['handlers.js'];
     if (fixed) code = fixed;
+    lastFixMs = Date.now() - f0;
   }
+  if (stop) ledger({ kind: 'gate_stop', product: pid, run, issue, version, round: rounds + 1, reason: stop, ms: Date.now() - g0 });
+  if (best && best.code !== code) { code = best.code; results = best.results; fs.writeFileSync(path.join(dir, 'handlers.js'), code); ledger({ kind: 'gate_best', product: pid, run, issue, version, passed: best.pass, note: 'released the best-scoring round, not the last' }); }
   const failed = results.filter(r => !r.ok);
   const gate = { passed: results.length - failed.length, total: results.length, failed: failed.map(f => ({ rule: f.rule, name: f.name, fails: f.fails })), verdict: failed.length ? 'failed-open' : 'passed', rounds: rounds + 1, mode: M.name, winner };
   fs.writeFileSync(path.join(checksDir(pid), `gate-${version}.json`), JSON.stringify({ gate, results }, null, 1));

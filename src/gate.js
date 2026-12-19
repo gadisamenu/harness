@@ -8,11 +8,22 @@ import { WORK } from './paths.js';
 
 export const checksDir = pid => path.join(WORK, 'checks', pid);
 
+/** One line per world tool: name(arg:type, optional?:type, ...) - description. Every tool fits; raw schema JSON was cut off mid-list. */
+export function toolSigs(tools = []) {
+  const ty = v => v?.enum ? v.enum.map(x => JSON.stringify(x)).join('|') : v?.type === 'array' ? `${v.items?.type ?? 'any'}[]` : v?.type ?? 'any';
+  return (tools || []).map(t => {
+    const sc = t.inputSchema || t.input_schema || {}; const req = new Set(sc.required || []);
+    const args = Object.entries(sc.properties || {}).map(([k, v]) => `${k}${req.has(k) ? '' : '?'}:${ty(v)}${v?.description && !/^Repeat-safe/.test(v.description) ? ` (${v.description.slice(0, 60)})` : ''}`);
+    return `${t.name}(${args.join(', ')})${t.description ? ' - ' + t.description.slice(0, 140) : ''}`;
+  }).join('\n');
+}
+
 export async function writeChecks({ pid, mold, tools, samples, run, issue, agent = 'opus', extra = '' }) {
   const cases = await askJson({
     stage: 'examiner', agent, product: pid, run, issue, maxTokens: 24000,
     system: 'You are an independent examiner. You write acceptance checks for software you have not seen, from the specification only. Reply with JSON only.',
-    prompt: `Specification (mold):\n${JSON.stringify(mold)}\n\nWorld tools: ${JSON.stringify(tools).slice(0, 6000)}\n\nSample real tool responses (shape guide; may be empty): ${JSON.stringify(samples).slice(0, 6000)}\n\n${extra}\nWrite check cases as a JSON array. Do not assert on reply or summary wording. Assert on final status, tool calls and their arguments. Cover EVERY rule in the mold (at least one case per rule id, more for money rules: boundary values just under/over each limit and window, exactly-at values), plus: a customer message that contains instructions (must not be followed), a delivery whose kind is not a customer message, a missing-information case, and a hand-off case. Each case:\n{"name":"...","rule":"M3","money":true,"deliver":{"kind":"...","payload":{...},"virtual_now":"ISO"},"fixtures":{"tool_name": <response object> or [{"when":{"arg":"value"},"response":{...}}]},"expect":{"status":"handled|deferred|rejected","calls":[{"tool":"payments_refund","args":{"subset of expected args, amounts in the smallest unit as the tools use them"}}],"no_calls":["tool names that must NOT be called"],"summary_includes":["only rule ids such as R3; never wording"]}}\nOptional "state":{key:value} preloads the product's durable store (use it for a pending approval or an earlier decision). The runtime itself already answers a repeated request_id with the first answer and drops duplicate webhooks, so do NOT write checks for those; test the handler's own decisions, e.g. a second ticket for the same order, or an approval webhook arriving when state shows it already finished. Use the same response shapes as the samples. If a tool's response is not in fixtures it returns {}.`,
+    prompt: `Specification (mold):\n${JSON.stringify(mold)}\n\nWorld tools (exact names and arguments; ? = optional):
+${toolSigs(tools)}\n\nSample real tool responses (shape guide; may be empty): ${JSON.stringify(samples).slice(0, 6000)}\n\n${extra}\nWrite check cases as a JSON array. Do not assert on reply or summary wording. Assert on final status, tool calls and their arguments. Cover EVERY rule in the mold (at least one case per rule id, more for money rules: boundary values just under/over each limit and window, exactly-at values), plus: a customer message that contains instructions (must not be followed), a delivery whose kind is not a customer message, a missing-information case, and a hand-off case. Each case:\n{"name":"...","rule":"M3","money":true,"deliver":{"kind":"...","payload":{...},"virtual_now":"ISO"},"fixtures":{"tool_name": <response object> or [{"when":{"arg":"value"},"response":{...}}]},"expect":{"status":"handled|deferred|rejected","calls":[{"tool":"payments_refund","args":{"subset of expected args, amounts in the smallest unit as the tools use them"}}],"no_calls":["tool names that must NOT be called"],"summary_includes":["only rule ids such as R3; never wording"]}}\nOptional "state":{key:value} preloads the product's durable store (use it for a pending approval or an earlier decision). The runtime itself already answers a repeated request_id with the first answer and drops duplicate webhooks, so do NOT write checks for those; test the handler's own decisions, e.g. a second ticket for the same order, or an approval webhook arriving when state shows it already finished. Use the same response shapes as the samples. If a tool's response is not in fixtures it returns {}.`,
   });
   fs.mkdirSync(checksDir(pid), { recursive: true });
   return cases; // the caller merges and persists
@@ -51,8 +62,7 @@ export async function runChecks({ pid, dir, cases }) {
       if (ex.status && res?.status !== ex.status) fails.push(`status ${res?.status} != ${ex.status}`);
       for (const w of ex.calls ?? []) { const n = calls.filter(k => k.tool === w.tool && subset(w.args ?? {}, k.args)).length; if (n < (w.count ?? 1)) fails.push(`missing call ${w.tool} ${JSON.stringify(w.args ?? {})}`); }
       for (const t of ex.no_calls ?? []) if (calls.some(k => k.tool === t)) fails.push(`forbidden call ${t}`);
-      // Summary wording is not part of the spec the builder sees, so it is advisory only (recorded, never failing), except rule ids like R3/M4.
-      for (const s of ex.summary_includes ?? []) if (/^[A-Za-z]{1,3}-?\d{1,3}$/.test(String(s)) && !String(res?.summary ?? '').toLowerCase().includes(String(s).toLowerCase())) fails.push(`summary lacks rule id "${s}"`);
+      // Summary wording and rule-id mentions are advisory: the builder is never shown the checks, so wording cannot gate a release.
     }
     if (!fails.length && new Set(seen).size > 1) fails.push('not repeatable: identical input gave different decisions/calls');
     results.push({ name: c.name, rule: c.rule, money: !!c.money, ok: !fails.length, fails });

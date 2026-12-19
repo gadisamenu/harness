@@ -34,6 +34,8 @@ Agents are registered in `config/agents.json` (haiku, sonnet, opus, gpt, mock; p
 | panel | sonnet and opus both build, opus and sonnet both examine, opus fixes; change orders fall back to `standard` for speed |
 | test, test-panel, test-auto, test-escalate | mock agents; used only by scripts/selftest.js (`npm test`) |
 
+**Speed.** The interview asks every person in parallel (one thread each, a shared cap of 56 questions per order). Gate fix rounds stop early: when the time budget is spent (`gate_budget_s`, default 240 s for a new product; `change_budget_s`, default 150 s for a change order; a fix round is skipped if the last one would not fit), or when a fix gains fewer than `gate_min_gain` (default 2) checks and no stronger fixer is left on the ladder. The best-scoring round is released, never a worse later one. Set these per mode in `config/modes.json`, or with `GATE_BUDGET_S` / `GATE_MIN_GAIN`; the ledger records `gate_stop` and `gate_best` rows.
+
 Switch at any time, no restart: `node scripts/mode.js panel`, `POST /mode {"mode":"panel"}` on the https door, or `HARNESS_MODE=solo`. The mode in force for a build is written to the ledger and the commit message.
 
 **Domains.** The harness assumes no business area. `config/domains/*.md` are optional hint packs picked by keyword from the brief (`generic.md` is always included); a new area needs no code change, only an optional pack. `scripts/selftest.js [test|test-panel]` runs the whole pipeline offline against a fake world with the mock agent (no network, no model spend).

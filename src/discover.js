@@ -1,4 +1,5 @@
 // Discovery: a model-driven interview of the client's people, then a mold (structured spec) with a reason or source for every rule.
+import { toolSigs } from './gate.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ask, askJson, parseJson } from './llm.js';
@@ -13,9 +14,11 @@ export async function interview({ view, callPerson, product, run, log = () => {}
   const convo = []; const TOTAL = +(process.env.QUESTION_BUDGET || 56); // the world allows 60 questions per order; keep a margin
   const perPerson = Math.max(3, Math.min(maxQ, Math.floor(TOTAL / Math.max(1, people.length))));
   const brief = JSON.stringify({ ...view, personas: undefined }).slice(0, 6000);
-  for (const p of people) {
+  // People are interviewed in parallel (one thread each, questions in order within a thread); a shared counter keeps the whole order under TOTAL.
+  let asked = 0;
+  const threads = people.map(async p => {
     const mine = [];
-    for (let i = 0; i < perPerson && convo.length + mine.length < TOTAL; i++) {
+    for (let i = 0; i < perPerson && asked < TOTAL; i++) {
       const transcript = mine.map((d, n) => `Q${n + 1}: ${d.q}\nA${n + 1}: ${d.a}`).join('\n\n') || '(none yet)';
       let j; try { j = await askJson({
         stage: 'interviewer', agent: M.interviewer[0], product, run,
@@ -25,12 +28,15 @@ export async function interview({ view, callPerson, product, run, log = () => {}
       }); } catch { break; }
       if (j.done && mine.length >= Math.min(4, perPerson)) break;
       if (!j.question) break;
+      if (asked >= TOTAL) break;
+      asked++;
       let a; try { const r = await callPerson(p.id, j.question); a = r?.reply ?? r?.answer ?? (typeof r === 'string' ? r : JSON.stringify(r)); } catch (e) { log('ask err', p.id, e.message); break; }
       mine.push({ persona: p.id, role: p.role, q: j.question, a });
       log('Q', p.id, j.question.slice(0, 80));
     }
-    convo.push(...mine);
-  }
+    return mine;
+  });
+  for (const mine of await Promise.all(threads)) convo.push(...mine);
   const dir = path.join(OUT, 'conversations'); fs.mkdirSync(dir, { recursive: true });
   const base = path.join(dir, `${product}-${run}`);
   fs.writeFileSync(base + '.json', JSON.stringify(convo, null, 1));
@@ -43,7 +49,7 @@ export async function makeMold({ view, convo, product, run, tools }) {
   const mold = await askJson({
     stage: 'mold', agent: M.mold[0], product, run, maxTokens: 12000,
     system: 'You turn interview transcripts into a precise, testable product specification (a mold). Reply with JSON only. Never invent a rule: each rule cites the transcript entry it came from, or is marked default with a reason.',
-    prompt: `World brief (truncated): ${JSON.stringify(view).slice(0, 5000)}\n\nWorld tools available to the product (names, truncated): ${JSON.stringify(tools).slice(0, 5000)}\n\nInterview transcript (numbered):\n${convo.map((d, n) => `[${n + 1}] (${d.persona}) Q: ${d.q}\nA: ${d.a}`).join('\n\n')}\n\n${hints.text}\nProduce JSON:\n{"product": "...", "purpose": "...",\n "delivery_kinds": [{"kind": "exact kind string as written in the brief or by the people", "handling": "...", "name_unknown": false}],\n "rules": [{"id": "M1", "text": "precise testable rule incl. numbers", "source": [transcript numbers], "quote": "short verbatim quote", "default": false, "reason": "why this rule/decision"}],\n "defaults": [{"id": "D1", "text": "assumption made where people said nothing", "reason": "...", "default": true}],\n "numbers": {"name": value},\n "handoff": ["conditions that go to a person"],\n "approvals": {"channel": "...", "threshold": "...", "on_reject": "...", "on_timeout": "..."},\n "side_effects": ["every world tool that moves money or changes state, with the idempotency approach"],\n "change_policy": "how a changed rule is applied (which requests, when)",\n "open_questions": ["things still unknown"]}\nDelivery kind names must be copied exactly from the brief or the transcript; never invent a kind name. If the brief does not give the name of the main work item kind, add one entry with name_unknown:true. Include EVERY number and exception stated. Mark anything not stated by a person default:true with a reason.`,
+    prompt: `World brief (truncated): ${JSON.stringify(view).slice(0, 5000)}\n\nWorld tools available to the product (names, truncated): ${toolSigs(tools)}\n\nInterview transcript (numbered):\n${convo.map((d, n) => `[${n + 1}] (${d.persona}) Q: ${d.q}\nA: ${d.a}`).join('\n\n')}\n\n${hints.text}\nProduce JSON:\n{"product": "...", "purpose": "...",\n "delivery_kinds": [{"kind": "exact kind string as written in the brief or by the people", "handling": "...", "name_unknown": false}],\n "rules": [{"id": "M1", "text": "precise testable rule incl. numbers", "source": [transcript numbers], "quote": "short verbatim quote", "default": false, "reason": "why this rule/decision"}],\n "defaults": [{"id": "D1", "text": "assumption made where people said nothing", "reason": "...", "default": true}],\n "numbers": {"name": value},\n "handoff": ["conditions that go to a person"],\n "approvals": {"channel": "...", "threshold": "...", "on_reject": "...", "on_timeout": "..."},\n "side_effects": ["every world tool that moves money or changes state, with the idempotency approach"],\n "change_policy": "how a changed rule is applied (which requests, when)",\n "open_questions": ["things still unknown"]}\nDelivery kind names must be copied exactly from the brief or the transcript; never invent a kind name. If the brief does not give the name of the main work item kind, add one entry with name_unknown:true. Include EVERY number and exception stated. Mark anything not stated by a person default:true with a reason.`,
   });
   mold.packs = hints.packs; mold.mode = M.name;
   const dir = path.join(OUT, 'conversations'); fs.mkdirSync(dir, { recursive: true });

@@ -33,6 +33,17 @@ async function sampleTools(w, tools) {
   return out;
 }
 
+// Live sampling: read-only calls on the live world using ids seen in real deliveries, so builders and examiners see real record shapes.
+async function sampleLive(prod, tools) {
+  const out = {}; const seen = prod.seen ?? []; if (!seen.length) return out; const c = world(prod.world.mcp_url, prod.world.app_token); let budget = 14;
+  for (const t of tools) {
+    const req = t.inputSchema?.required ?? t.input_schema?.required ?? []; if (SIDE.test(t.name) || t.name === 'view' || req.length !== 1) continue;
+    const arg = req[0]; const vals = [...new Set(seen.map(p => p[arg]).filter(Boolean))].slice(0, 2);
+    for (const v of vals) { if (budget-- <= 0) return out; try { (out[t.name] ??= []).push(await c.call(t.name, { [arg]: v })); } catch { /* wrong tool for this id */ } }
+  }
+  return out;
+}
+
 // Releases are the source of RELEASES.md.
 function recordRelease(rel) {
   fs.appendFileSync(path.join(OUT, 'releases.jsonl'), JSON.stringify(rel) + '\n');
@@ -82,6 +93,7 @@ async function buildOrder(o) {
       const [maj, min] = prod.version.split('.').map(Number); const version = `${maj}.${min + 1}.0`;
       prod.issue += 1; openIssue(productDir(pid), prod.issue, `Change order: ${o.request_text.slice(0, 60)}`, `Change order ${o.order_id}:\n${o.request_text}`, run);
       const prev = fs.readFileSync(path.join(productDir(pid), 'handlers.js'), 'utf8');
+      const live = await sampleLive(prod, prod.tools).catch(() => ({})); if (Object.keys(live).length) { prod.samples = { ...prod.samples, ...live }; save(); log('live samples', Object.keys(live).join(',')); }
       const r = await buildVersion({ pid, mold: newMold, tools: prod.tools, samples: prod.samples, run, issue: prod.issue, version, prev, changeText: o.request_text, changedRules: (newMold.changes ?? []).map(c => c.rule), onStage: set });
       set('deploying', 'switching to ' + version);
       await deploy.start(pid, version, prod.world); const old = deploy.switchTo(pid, version); prod.version = version; save();
@@ -111,6 +123,7 @@ export async function handleTool(tool, a, item = {}) {
     let res;
     try { res = await deploy.send(pid, '/deliver', a, undefined, Date.parse(item.deadline ?? '') || item.deadline_ms || Date.now() + 55000); }
     catch (e) { log('deliver error', a.request_id, e.message); res = { request_id: a.request_id, status: 'deferred', served_by_version: state.products[pid]?.version ?? '0.0.0', summary: 'front door could not reach the product: ' + e.message.slice(0, 150) }; }
+    try { const pr = state.products[pid]; if (pr && a.payload && Object.keys(a.payload).length) { const seen = (pr.seen ??= []); if (seen.length < 12) { seen.push(a.payload); save(); } } } catch {}
     logDelivery(run, { request_id: a.request_id, kind: a.kind, version: res.served_by_version, status: res.status, at: new Date(t0).toISOString(), ms: Date.now() - t0 });
     return res;
   }
