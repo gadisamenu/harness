@@ -9,6 +9,8 @@ COPY package.json ./
 COPY template ./template
 COPY config ./config
 COPY src ./src
+# What earlier runs learned per product (live code incl. hotfixes, real record shapes, transcript); mount a volume at /app/memory to keep new learning across containers.
+COPY memory ./memory
 EXPOSE 8080
 # Model access: SIMHOURS_MODEL_ANTHROPIC_BASE_URL / SIMHOURS_MODEL_API_KEY / SIMHOURS_BUDGET_USD
 # Products + checks live in $SIMHOURS_WORKDIR (mount a volume to keep them across restarts); repos are pushed to $SIMHOURS_GIT_REMOTE.

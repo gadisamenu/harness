@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const NAME = process.env.IMAGE_NAME || 'delivery-harness';
-const INPUTS = ['Dockerfile', '.dockerignore', 'package.json', 'template', 'config', 'src'];
+const INPUTS = ['Dockerfile', '.dockerignore', 'package.json', 'template', 'config', 'src', 'memory'];
 
 function files(p) {
   const full = path.join(ROOT, p);

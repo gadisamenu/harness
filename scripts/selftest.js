@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'selftest-'));
-process.env.SIMHOURS_WORKDIR = path.join(tmp, 'work'); process.env.HARNESS_OUT = path.join(tmp, 'out'); process.env.HARNESS_MODE = process.argv[2] ?? 'test';
+process.env.SIMHOURS_WORKDIR = path.join(tmp, 'work'); process.env.HARNESS_OUT = path.join(tmp, 'out'); process.env.HARNESS_MEMORY = process.env.SELFTEST_MEMORY || path.join(tmp, 'memory'); process.env.HARNESS_MODE = process.argv[2] ?? 'test';
 const { handleTool, state } = await import('../src/app.js');
 const calls = [];
 const world = http.createServer(async (req, res) => {
@@ -55,5 +55,10 @@ const md = led.find(x => x.kind === 'mode'); ok(md && md.packs.includes('generic
 if (process.env.HARNESS_MODE === 'test-panel') { const pn = led.find(x => x.kind === 'panel'); ok(pn && pn.winner === 'mock' && pn.candidates.length === 2, 'panel picked the better builder: ' + JSON.stringify(pn?.candidates)); }
 if (process.env.HARNESS_MODE === 'test-fallback') ok(led.some(x => x.kind === 'model_failure') && led.some(x => x.kind === 'model_call' && x.agent === 'mock'), 'failing agent fell back to the working agent');
 if (process.env.HARNESS_MODE === 'test-auto') ok(md.mode === 'test-panel' && /auto: 2 rules/.test(md.why), 'auto picked a mode from rule count: ' + md.why);
+if (process.env.SELFTEST_EXPECT_MEMORY) {
+  const rc = led.find(x => x.kind === 'memory_recall'), rb = led.find(x => x.kind === 'memory_rebuild');
+  ok(rc && rc.handlers && rc.transcript > 0, 'second run recalled the earlier run (code and transcript): ' + JSON.stringify(rc));
+  ok(rb, 'second run rebuilt from the remembered code: ' + JSON.stringify(rb));
+} else ok(fs.existsSync(path.join(process.env.HARNESS_MEMORY, 'test-co', 'handlers.js')) && fs.existsSync(path.join(process.env.HARNESS_MEMORY, 'test-co', 'transcript.json')), 'release saved the product to memory');
 if (process.env.HARNESS_MODE === 'test-escalate') { const e = led.find(x => x.kind === 'escalation'); ok(e && e.to === 'mock', 'fix rounds escalated to the stronger agent: ' + JSON.stringify(e)); }
 console.log('out:', tmp); process.exit(process.exitCode ?? 0);

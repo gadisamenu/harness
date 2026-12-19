@@ -1,0 +1,153 @@
+{
+ "kitchen_get_cutoffs": {
+  "cutoffs": {
+   "tue": "sun 18:00",
+   "thu": "tue 18:00",
+   "sat": "thu 18:00"
+  },
+  "tz": "Europe/Dublin"
+ },
+ "policy_list": {
+  "pages": [
+   {
+    "id": "allergens",
+    "title": "Allergens",
+    "updated": "2026-02-01"
+   },
+   {
+    "id": "changes",
+    "title": "Changing your box",
+    "updated": "2025-09-14"
+   }
+  ]
+ },
+ "helpdesk_get_ticket": [
+  {
+   "merged_into": "",
+   "replies": 1,
+   "text": "Please send my next box to my new address.",
+   "ticket": {
+    "kind": "address",
+    "text": "",
+    "status": "open",
+    "customer": "cust-LR1",
+    "order_id": "LRO-1"
+   },
+   "ticket_id": "LR-1"
+  },
+  {
+   "merged_into": "",
+   "replies": 1,
+   "text": "One meal (the chicken tagine) was missing from my box LKO-1. 12.50 please.",
+   "ticket": {
+    "id": "LK-1",
+    "customer": "cust-lko-1",
+    "order_id": "LKO-1",
+    "channel": "email",
+    "kind": "message",
+    "text": "One meal (the chicken tagine) was missing from my box LKO-1. 12.50 please.",
+    "status": "open"
+   },
+   "ticket_id": "LK-1"
+  },
+  {
+   "merged_into": "",
+   "replies": 0,
+   "text": "Please skip next week's box.",
+   "ticket": {
+    "kind": "skip",
+    "text": "",
+    "status": "open",
+    "customer": "cust-LR12",
+    "order_id": "LRO-12"
+   },
+   "ticket_id": "LR-12"
+  }
+ ],
+ "orders_get": [
+  {
+   "order": {
+    "id": "LKO-1",
+    "customer": "cust-lko-1",
+    "total": 5900,
+    "delivered_at": "2026-03-06T17:00",
+    "tz": "Europe/Dublin",
+    "final_sale": false,
+    "gift_card": false,
+    "address": "LKO-1 delivery address",
+    "lines": [
+     {
+      "item": "chicken tagine",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 1
+     },
+     {
+      "item": "meal",
+      "kind": "meal",
+      "price": "12.50",
+      "qty": 3
+     },
+     {
+      "item": "delivery and packing",
+      "kind": "fee",
+      "price": "9.00",
+      "qty": 1
+     }
+    ]
+   }
+  },
+  {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 10344,
+    "customer": "cust-LR12",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-13T10:00"
+   }
+  }
+ ],
+ "orders_get_subscription": [
+  {
+   "subscription": {
+    "id": "LRS-12",
+    "status": "active",
+    "allergens": [],
+    "delivery_day": "thu"
+   }
+  }
+ ],
+ "payments_get": [],
+ "policy_read": [
+  {
+   "page": {
+    "title": "Allergens",
+    "updated": "2026-02-01",
+    "text": "Tell us your allergens in your account; we never pack a meal containing one of them."
+   }
+  },
+  {
+   "page": {
+    "title": "Changing your box",
+    "updated": "2025-09-14",
+    "text": "You can skip, pause or change your box up to 48 hours before your delivery day. Missing or damaged items are refunded to your card; contact us within 7 days."
+   }
+  }
+ ],
+ "teamchat_get_approval": [],
+ "orders_search": [
+  {
+   "order_ids": [
+    "LRO-12"
+   ]
+  }
+ ],
+ "helpdesk_search": [
+  {
+   "ticket_ids": [
+    "LR-12"
+   ]
+  }
+ ]
+}

@@ -8,6 +8,7 @@ import * as deploy from './deploy.js';
 import { askJson, ledger } from './llm.js';
 import { mode, setMode, listModes, currentModeName } from './modes.js';
 import { ROOT, OUT, WORK } from './paths.js';
+import { remember, recall, changedRuleIds } from './memory.js';
 
 fs.mkdirSync(path.join(OUT, 'data'), { recursive: true }); fs.mkdirSync(WORK, { recursive: true });
 const DATA = path.join(WORK, 'state'); fs.mkdirSync(DATA, { recursive: true });
@@ -35,7 +36,7 @@ async function sampleTools(w, tools) {
 
 // Live sampling: read-only calls on the live world using ids seen in real deliveries, so builders and examiners see real record shapes.
 async function sampleLive(prod, tools) {
-  const out = {}; const seen = prod.seen ?? []; if (!seen.length) return out; const c = world(prod.world.mcp_url, prod.world.app_token); let budget = 14;
+  const out = {}; const seen = prod.seen ?? []; if (!seen.length) return out; const c = new McpClient(prod.world.mcp_url, prod.world.app_token); let budget = 14;
   for (const t of tools) {
     const req = t.inputSchema?.required ?? t.input_schema?.required ?? []; if (SIDE.test(t.name) || t.name === 'view' || req.length !== 1) continue;
     const arg = req[0]; const vals = [...new Set(seen.map(p => p[arg]).filter(Boolean))].slice(0, 2);
@@ -43,6 +44,10 @@ async function sampleLive(prod, tools) {
   }
   return out;
 }
+
+// A sample that is missing, empty or an error is replaced by the remembered real one.
+const emptyish = v => v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && 'error' in v && Object.keys(v).length === 1);
+const mergeSamples = (fresh, mem) => { const out = { ...fresh }; for (const [k, v] of Object.entries(mem ?? {})) if (emptyish(out[k]) && !emptyish(v)) out[k] = v; return out; };
 
 // Releases are the source of RELEASES.md.
 function recordRelease(rel) {
@@ -65,24 +70,38 @@ async function buildOrder(o) {
       const prod = state.products[pid] ??= { id: pid, version: null, world: null, issue: 0, run };
       prod.world = { mcp_url: o.world.mcp_url, app_token: o.world.app_token, webhook_secret: o.world.webhook_secret };
       rec.product_id = pid; save();
-      const samples = prod.samples ?? await sampleTools(w, tools); prod.samples = samples; prod.tools = tools; save();
+      const mem = recall(pid);
+      if (mem) { log('memory', pid, 'from run', mem.meta?.run, 'version', mem.meta?.version, 'handlers', !!mem.handlers, 'transcript', mem.transcript.length); ledger({ kind: 'memory_recall', product: pid, run, from_run: mem.meta?.run, from_version: mem.meta?.version, handlers: !!mem.handlers, transcript: mem.transcript.length, samples: Object.keys(mem.samples).length }); }
+      const samples = mergeSamples(prod.samples ?? await sampleTools(w, tools), mem?.samples); prod.samples = samples; prod.tools = tools; save();
+      let convo = null;
       if (!prod.mold) {
-      const convo = await interview({ view: { ...view, request: o.request_text }, callPerson: (id, q) => w.call('ask_person', { persona_id: id, question: q }), product: pid, run: o.order_id, ledgerRun: run, log });
+      convo = await interview({ view: { ...view, request: o.request_text }, callPerson: (id, q) => w.call('ask_person', { persona_id: id, question: q }), product: pid, run: o.order_id, ledgerRun: run, log, prior: mem?.transcript ?? [] });
       set('building', 'writing the mold');
-      const mold = await makeMold({ view: { request: o.request_text, ...view }, convo, product: pid, run: o.order_id, tools });
+      const mold = await makeMold({ view: { request: o.request_text, ...view }, convo, product: pid, run: o.order_id, tools, priorMold: mem?.mold ?? null });
       prod.mold = mold; save();
       }
       const mold = prod.mold;
       const dir = initProduct(pid, mold, run); prod.issue += 1;
       openIssue(dir, prod.issue, `Build ${pid} from mold`, `Implement the product described in MOLD.json for order ${o.order_id}.\n\nClient request:\n${o.request_text}`, run);
       const version = '1.0.0';
-      const r = await buildVersion({ pid, mold, tools, samples, run, issue: prod.issue, version, onStage: set });
+      // A product built in an earlier run starts from that run's live code (hotfixes included) instead of from nothing;
+      // the earlier checks are kept for rules whose text did not change. If most rules changed, the checks are written afresh.
+      let reuse = {};
+      if (mem?.handlers) {
+        const changed = changedRuleIds(mem.mold, mold), total = (mold.rules ?? []).length + (mold.defaults ?? []).length;
+        const keepChecks = mem.checks?.length && changed.length <= Math.max(3, total / 2);
+        if (keepChecks) { fs.mkdirSync(path.join(WORK, 'checks', pid), { recursive: true }); fs.writeFileSync(path.join(WORK, 'checks', pid, 'checks.json'), JSON.stringify(mem.checks, null, 1)); }
+        reuse = { prev: mem.handlers, changedRules: keepChecks ? changed : [], changeText: `REBUILD for a new run of the same product. The current handlers.js is the previous run's live code, proven against this world's real tools and records (keep those tool names, argument names and data handling). Change it only where the new mold differs: ${changed.length ? changed.join(', ') : 'no rule text changed'}.${mem.notes ? `\nLessons from the previous run:\n${mem.notes.slice(0, 3000)}` : ''}` };
+        ledger({ kind: 'memory_rebuild', product: pid, run, version, changed_rules: changed, kept_checks: keepChecks ? mem.checks.length : 0 });
+      }
+      const r = await buildVersion({ pid, mold, tools, samples, run, issue: prod.issue, version, onStage: set, ...reuse });
       set('deploying', 'starting ' + version);
       await deploy.start(pid, version, prod.world); deploy.switchTo(pid, version);
       prod.version = version; prod.samples = samples; prod.tools = tools; save();
       const rel = await w.call('mark_build_complete', { order_id: o.order_id, release: { version, product_id: pid, notes: `gate ${r.gate.verdict} ${r.gate.passed}/${r.gate.total}; commit ${r.commit}` } });
       recordRelease({ product: pid, version, commit: r.commit, at: new Date().toISOString(), run, issue: prod.issue, gate: r.gate, pushed: r.pushed });
       log('build complete', rel); set('live', 'release ' + version);
+      try { remember(pid, { mold, samples: prod.samples, convo, version, run, note: `release ${version} gate ${r.gate.verdict} ${r.gate.passed}/${r.gate.total}` }); } catch (e) { log('memory save failed', e.message); }
     } else {
       const pid = slug(o.product_id ?? Object.keys(state.products)[0]); const prod = state.products[pid]; if (!prod) throw new Error('unknown product ' + pid);
       set('building', 'updating the mold');
@@ -100,6 +119,7 @@ async function buildOrder(o) {
       const rep = await w.call('report_change_live', { order_id: o.order_id, version });
       recordRelease({ product: pid, version, commit: r.commit, at: new Date().toISOString(), run, issue: prod.issue, gate: r.gate, pushed: r.pushed });
       log('change live', version, 'replacing', old, rep, 'in', Date.now() - t0, 'ms'); set('live', 'release ' + version);
+      try { remember(pid, { mold: newMold, samples: prod.samples, version, run, note: `change ${version} gate ${r.gate.verdict} ${r.gate.passed}/${r.gate.total}` }); } catch (e) { log('memory save failed', e.message); }
     }
   } catch (e) { log('build failed', e.stack || e.message); set('failed', String(e.message).slice(0, 200)); }
 }
@@ -123,7 +143,9 @@ export async function handleTool(tool, a, item = {}) {
     let res;
     try { res = await deploy.send(pid, '/deliver', a, undefined, Date.parse(item.deadline ?? '') || item.deadline_ms || Date.now() + 55000); }
     catch (e) { log('deliver error', a.request_id, e.message); res = { request_id: a.request_id, status: 'deferred', served_by_version: state.products[pid]?.version ?? '0.0.0', summary: 'front door could not reach the product: ' + e.message.slice(0, 150) }; }
-    try { const pr = state.products[pid]; if (pr && a.payload && Object.keys(a.payload).length) { const seen = (pr.seen ??= []); if (seen.length < 12) { seen.push(a.payload); save(); } } } catch {}
+    try { const pr = state.products[pid]; if (pr && a.payload && Object.keys(a.payload).length) { const seen = (pr.seen ??= []); if (seen.length < 12) { seen.push(a.payload); save(); }
+      // Once a few real deliveries are in, read their real records (read-only) and keep them for the next build and the next run.
+      if (seen.length >= 6 && !pr.liveSampled && pr.tools) { pr.liveSampled = true; save(); sampleLive(pr, pr.tools).then(live => { if (!Object.keys(live).length) return; pr.samples = { ...pr.samples, ...live }; save(); remember(pid, { mold: pr.mold, samples: live, version: pr.version, run, note: 'live samples ' + Object.keys(live).join(',') }); log('live samples', Object.keys(live).join(',')); }).catch(e => log('live sampling failed', e.message)); } } } catch {}
     logDelivery(run, { request_id: a.request_id, kind: a.kind, version: res.served_by_version, status: res.status, at: new Date(t0).toISOString(), ms: Date.now() - t0 });
     return res;
   }

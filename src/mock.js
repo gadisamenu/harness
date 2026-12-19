@@ -3,7 +3,10 @@ let failed = 0;
 export async function mockReply({ stage, prompt, model }) {
   if (model === 'mock-flaky') throw new Error('http 503 overloaded');
   if (failed < +(process.env.MOCK_FAIL_FIRST || 0)) { failed++; throw new Error('http 429 rate limited'); }
-  const isChange = /CHANGE ORDER|Change order|"limit":50/.test(prompt);
+  // A rebuild (new run of a known product) follows the spec in the prompt, like a real model: the limit is read from the
+  // "Specification" section, not from the remembered code or the earlier mold that the prompt also carries.
+  const spec = (prompt.match(/Specification[^\n]*:\n([\s\S]*?)\n\n(?:World tools|Your handlers)/) ?? [])[1] ?? '';
+  const isChange = /REBUILD/.test(prompt) ? /up to 50\b|"limit":50/.test(spec) : /CHANGE ORDER|Change order|"limit":50/.test(prompt);
   const limit = isChange ? 50 : 100;
   if (stage === 'interviewer') { const n = (prompt.match(/^Q\d+:/gm) || []).length; return n >= 4 ? '{"done":true}' : JSON.stringify({ question: `Mock question ${n + 1} about limits and approvals?` }); }
   if (stage === 'mold') return JSON.stringify(mold(100));

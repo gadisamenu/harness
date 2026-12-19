@@ -1,0 +1,15 @@
+{
+ "history": [
+  {
+   "at": "2026-12-19T17:42:11.738Z",
+   "version": "1.1.0",
+   "run": "01a28efe-2604-709a-bdab-96a5e1d42bdd",
+   "note": "run 01a28efe end: 1.1.0 with live hotfixes 87cc85b bec4a5d 8dcb792 b500cf2",
+   "handlers": true
+  }
+ ],
+ "product": "larkspur-pantry",
+ "version": "1.1.0",
+ "run": "01a28efe-2604-709a-bdab-96a5e1d42bdd",
+ "updated": "2026-12-19T17:42:11.738Z"
+}
