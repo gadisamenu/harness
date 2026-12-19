@@ -17,7 +17,7 @@ export async function interview({ view, callPerson, product, run, log = () => {}
   // People are interviewed in parallel (one thread each, questions in order within a thread); a shared counter keeps the whole order under TOTAL.
   let asked = 0;
   const threads = people.map(async p => {
-    const mine = []; let dupRun = 0, dups = 0; // a simulated person who repeats a canned line has nothing more to say: stop asking them
+    const mine = []; let dupRun = 0, dups = 0, errs = 0; // a simulated person who repeats a canned line has nothing more to say: stop asking them
     for (let i = 0; i < perPerson && asked < TOTAL; i++) {
       const transcript = mine.map((d, n) => `Q${n + 1}: ${d.q}\nA${n + 1}: ${d.a}${d.repeat ? '\n(That answer repeated an earlier one word for word: this person will not say more on that topic. Ask about something clearly different.)' : ''}`).join('\n\n') || '(none yet)';
       const earlier = prior.filter(d => d.persona === p.id).map((d, n) => `E${n + 1}: Q: ${d.q}\nA: ${String(d.a).slice(0, 500)}`).join('\n\n');
@@ -32,13 +32,23 @@ export async function interview({ view, callPerson, product, run, log = () => {}
       if (!j.question) break;
       if (asked >= TOTAL) break;
       asked++;
-      let a; try { const r = await callPerson(p.id, j.question); a = r?.reply ?? r?.answer ?? (typeof r === 'string' ? r : JSON.stringify(r)); } catch (e) { log('ask err', p.id, e.message); break; }
+      // A question the world rejects (e.g. invalid_args "check question": too long or too compound) is asked again, shorter;
+      // one bad question must not end the interview with that person (run 01a29059 lost Aoife, the refund owner, this way).
+      let a, q = j.question;
+      for (let k = 0; k < 2 && a === undefined; k++) {
+        try { const r = await callPerson(p.id, q); a = r?.reply ?? r?.answer ?? (typeof r === 'string' ? r : JSON.stringify(r)); }
+        catch (e) { log('ask err', p.id, e.message.slice(0, 160)); errs++;
+          if (k === 0 && asked < TOTAL) { const first = q.split(/(?<=[?.])\s+/).find(x => x.includes('?')) ?? q; q = first.slice(0, 240).trim(); if (!q.endsWith('?')) q += '?'; asked++; } }
+      }
+      if (a === undefined) { if (errs >= 4) break; continue; }
+      j.question = q;
       const key = x => String(x ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
       const repeat = mine.some(d => key(d.a) === key(a));
       mine.push({ persona: p.id, role: p.role, q: j.question, a, ...(repeat ? { repeat: true } : {}) });
       log('Q', p.id, j.question.slice(0, 80));
       if (repeat) { dups++; dupRun++; } else dupRun = 0;
-      if (dupRun >= 2 || dups >= 3) { log('interview stop', p.id, `repeating answers (${dups})`); break; }
+      // Simulated people answer by topic: a repeat means the question missed a topic, not that they are done (Roisin's merge rule came after 4 repeats). Stop only after 4 in a row.
+      if (dupRun >= 4) { log('interview stop', p.id, `repeating answers (${dups})`); break; }
     }
     return mine;
   });
