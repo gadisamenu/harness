@@ -95,7 +95,7 @@ async function buildOrder(o) {
 function logDelivery(run, row) { fs.mkdirSync(path.join(OUT, 'deliveries'), { recursive: true }); fs.appendFileSync(path.join(OUT, 'deliveries', `${run}.jsonl`), JSON.stringify(row) + '\n'); }
 let currentRun = null;
 
-export async function handleTool(tool, a) {
+export async function handleTool(tool, a, item = {}) {
   if (tool === 'describe') return { contract_version: '1', name: 'delivery-harness', version: '0.2.0' };
   if (tool === 'submit_order') {
     if (state.orders[a.order_id]) return { accepted: true, product_id: state.orders[a.order_id].product_id ?? slug(a.product_id ?? a.client_name) };
@@ -109,7 +109,7 @@ export async function handleTool(tool, a) {
   if (tool === 'deliver') {
     const pid = slug(a.product_id ?? Object.keys(state.products)[0]); const t0 = Date.now(); const run = currentRun ?? 'run';
     let res;
-    try { res = await deploy.send(pid, '/deliver', a); }
+    try { res = await deploy.send(pid, '/deliver', a, undefined, Date.parse(item.deadline ?? '') || item.deadline_ms || Date.now() + 55000); }
     catch (e) { log('deliver error', a.request_id, e.message); res = { request_id: a.request_id, status: 'deferred', served_by_version: state.products[pid]?.version ?? '0.0.0', summary: 'front door could not reach the product: ' + e.message.slice(0, 150) }; }
     logDelivery(run, { request_id: a.request_id, kind: a.kind, version: res.served_by_version, status: res.status, at: new Date(t0).toISOString(), ms: Date.now() - t0 });
     return res;

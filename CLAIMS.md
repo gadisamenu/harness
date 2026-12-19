@@ -50,3 +50,15 @@ Before trusting this: read `deliveries/` for the versions that served each reque
 - The first attempt (not kept) showed the mold inventing delivery kind names and the product no-opping every delivery; the mold prompt now requires kind names to be copied from the brief, and the builder contract forbids silent no-ops on primary-looking kinds. The re-run is the kept evidence.
 - In that run the initial build ended `failed-open` at 29/39 checks after 2 gate rounds and the change (1.1.0) at 25/39 after 1 round (`solo` allows one change round): both released with known failing checks. I have not yet separated how many of those failures are wrong checks and how many are product bugs.
 - Resilience gaps: retries and fallback are tested only with a mock provider that injects 429/503 errors (`npm test`, modes test and test-fallback), not against a real provider outage; webhook signatures are not verified; if the harness itself dies mid-gate the build restarts from the builder stage, not the middle of it; the watchdog gives up after 5 failed restarts.
+
+## Live run findings (larkspur-pantry, run 01a28e8b-b2a3-73e1-930e-8f804dfbe472, 2026-12-19)
+
+- 1.0.0 released `failed-open` 37/49. In live traffic every handoff failed with `channel_unknown`: the builder invented `#care` and `#kitchen` channels; the client named only `#office-orders`. About 20 tickets (LR-112..LR-128, LK-29, LK-30) were deferred as internal errors. No gate check caught it, because the checks run against a fake world that accepts any channel.
+- After that was patched, tickets were classified "other" and handed off: the handler read ticket text from guessed field names.
+- Both were fixed by a **hotfix applied outside the gate** (product repo commit `hotfix(1.0.0)`, served as version 1.0.0). The fix falls back to the named channel, reads text with the new `ctx.text`, and catches failed notification posts. It is not a gated release, and the live classification after the fix is not yet measured.
+- In the same window the Sim Hours server was overloaded (`503 server is busy`, 15-45 s per call, empty `rpc 0:` errors). The product kept a broken MCP session and retried past the 60 s deadline, so the front door's replies came too late to count.
+- Harness fixes made after this run (tested offline with `npm test` only, not yet against a full live order):
+  - the MCP client drops its session on server errors and treats empty rpc errors as transient;
+  - the world deadline is passed to the product, which stops retrying in time to answer `deferred`;
+  - products exit when the harness exits (36 orphaned product processes were found);
+  - the builder contract forbids invented identifiers and offers `ctx.text`.

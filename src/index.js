@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import { McpClient } from './mcp.js';
 import { handleTool, resume } from './app.js';
+import { stopAll } from './deploy.js';
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopAll(); process.exit(0); });
 const env = Object.fromEntries(fs.readFileSync(new URL('../.env', import.meta.url), 'utf8').split('\n').filter(l => l.includes('=')).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 const HOST = process.env.SIMHOURS_HOST || env.SIMHOURS_HOST;
 if (!HOST || HOST.includes('PLACEHOLDER')) { console.error('Set SIMHOURS_HOST (base URL of Sim Hours) in .env'); process.exit(1); }

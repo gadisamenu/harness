@@ -5,6 +5,8 @@
 //   POST /webhook (or /webhooks/<type>)  body = event        GET /health, /describe
 import http from 'node:http';
 import { handleTool, resume, log } from './app.js';
+import { stopAll } from './deploy.js';
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopAll(); process.exit(0); });
 
 const PORT = +process.env.PORT || 8080;
 const body0 = b => (b ? JSON.parse(b) : {});

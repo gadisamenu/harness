@@ -38,13 +38,14 @@ let restarting = {};
 async function restart(pid, version, world, n = 0) { const k = pid + '@' + version; if (restarting[k]) return restarting[k]; restarting[k] = (async () => { try { await start(pid, version, world); } catch (e) { if (n < 5) { await new Promise(r => setTimeout(r, 1000 * (n + 1))); restarting[k] = null; return restart(pid, version, world, n + 1); } console.error('watchdog gave up', k, e.message); } finally { restarting[k] = null; } })(); return restarting[k]; }
 function stop(pid, version) { const p = procs[pid]?.[version]; if (!p) return; p.stopping = true; if ((inflight[`${pid}@${version}`] ?? 0) > 0) return setTimeout(() => stop(pid, version), 10000); p.child.kill(); delete procs[pid][version]; }
 
-export async function send(pid, route, body, version = routing[pid]) {
+export async function send(pid, route, body, version = routing[pid], deadline = Date.now() + 100000) {
   let p = procs[pid]?.[version];
   if (!p && restarting[`${pid}@${version}`]) { await restarting[`${pid}@${version}`]; p = procs[pid]?.[version]; }
   if (!p) throw new Error(`no running ${pid}@${version}`);
   const k = `${pid}@${version}`; inflight[k] = (inflight[k] ?? 0) + 1;
-  try { const r = await fetch(`http://127.0.0.1:${p.port}${route}`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(100000) }); return await r.json(); }
+  try { const r = await fetch(`http://127.0.0.1:${p.port}${route}`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', 'x-deadline-ms': String(deadline) }, signal: AbortSignal.timeout(Math.max(3000, deadline - Date.now() - 2000)) }); return await r.json(); }
   finally { inflight[k]--; }
 }
+export const stopAll = () => { for (const vs of Object.values(procs)) for (const p of Object.values(vs)) { p.stopping = true; p.child.kill(); } };
 export const running = pid => Object.keys(procs[pid] ?? {});
 export const killForTest = (pid, version = routing[pid]) => procs[pid]?.[version]?.child.kill('SIGKILL');
