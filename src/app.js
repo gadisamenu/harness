@@ -40,7 +40,7 @@ async function sampleLive(prod, tools) {
   for (const t of tools) {
     const req = t.inputSchema?.required ?? t.input_schema?.required ?? []; if (SIDE.test(t.name) || t.name === 'view' || req.length !== 1) continue;
     const arg = req[0]; const vals = [...new Set(seen.map(p => p[arg]).filter(Boolean))].slice(0, 2);
-    for (const v of vals) { if (budget-- <= 0) return out; try { (out[t.name] ??= []).push(await c.call(t.name, { [arg]: v })); } catch { /* wrong tool for this id */ } }
+    for (const v of vals) { if (budget-- <= 0) return out; try { const r = await c.call(t.name, { [arg]: v }); (out[t.name] ??= []).push(r); } catch { /* wrong tool for this id, or the world did not answer */ } }
   }
   return out;
 }

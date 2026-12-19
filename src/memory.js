@@ -9,6 +9,18 @@ export const MEMORY = process.env.HARNESS_MEMORY || path.join(ROOT, 'memory');
 const dirOf = pid => path.join(MEMORY, pid);
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 
+// Real samples only accumulate: an empty or failed result (a brownout) never replaces a real record, and lists are unioned (newest first, capped).
+const blank = v => v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && 'error' in v && Object.keys(v).length === 1);
+export function mergeKept(kept, fresh) {
+  const out = { ...kept };
+  for (const [k, v] of Object.entries(fresh ?? {})) {
+    if (blank(v)) continue;
+    if (Array.isArray(v) && Array.isArray(out[k])) { const seen = new Set(); out[k] = [...v, ...out[k]].filter(x => !blank(x) && !seen.has(JSON.stringify(x)) && seen.add(JSON.stringify(x))).slice(0, 8); }
+    else out[k] = v;
+  }
+  return out;
+}
+
 /** Snapshot the product as it is now: live handlers.js (hotfixes included), mold, checks, real samples, transcript. */
 export function remember(pid, { mold, samples, convo, version, run, note } = {}) {
   const d = dirOf(pid); fs.mkdirSync(d, { recursive: true });
@@ -17,7 +29,7 @@ export function remember(pid, { mold, samples, convo, version, run, note } = {})
   if (handlers) fs.writeFileSync(path.join(d, 'handlers.js'), handlers);
   if (mold) fs.writeFileSync(path.join(d, 'mold.json'), JSON.stringify(mold, null, 1));
   if (fs.existsSync(checks)) fs.copyFileSync(checks, path.join(d, 'checks.json'));
-  if (samples && Object.keys(samples).length) fs.writeFileSync(path.join(d, 'samples.json'), JSON.stringify({ ...(readJson(path.join(d, 'samples.json')) ?? {}), ...samples }, null, 1));
+  if (samples && Object.keys(samples).length) fs.writeFileSync(path.join(d, 'samples.json'), JSON.stringify(mergeKept(readJson(path.join(d, 'samples.json')) ?? {}, samples), null, 1));
   if (convo?.length) fs.writeFileSync(path.join(d, 'transcript.json'), JSON.stringify(convo, null, 1));
   const meta = readJson(path.join(d, 'meta.json')) ?? { history: [] };
   meta.product = pid; meta.version = version ?? meta.version; meta.run = run ?? meta.run; meta.updated = new Date().toISOString();

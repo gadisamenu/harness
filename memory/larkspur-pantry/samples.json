@@ -118,7 +118,22 @@
    }
   }
  ],
- "payments_get": [],
+ "payments_get": [
+  {
+   "credited": 0,
+   "order_id": "LRO-1",
+   "paid": 2237,
+   "refunded": 0,
+   "remaining": 2237
+  },
+  {
+   "credited": 0,
+   "order_id": "LKO-1",
+   "paid": 5900,
+   "refunded": 0,
+   "remaining": 5900
+  }
+ ],
  "policy_read": [
   {
    "page": {
