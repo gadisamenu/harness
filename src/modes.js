@@ -1,9 +1,9 @@
 // Modes and domain packs. Mode is read on every use, so it can be switched while the harness runs.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, WORK } from './paths.js';
+import { WORK, CONFIG } from './paths.js';
 
-const cfg = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'config/modes.json'), 'utf8'));
+const cfg = () => JSON.parse(fs.readFileSync(path.join(CONFIG, 'modes.json'), 'utf8'));
 const MODE_FILE = () => path.join(WORK, 'mode.json');
 export function currentModeName() {
   try { const m = JSON.parse(fs.readFileSync(MODE_FILE(), 'utf8')).mode; if (cfg().modes[m]) return m; } catch {}
@@ -18,11 +18,11 @@ export function mode(forChange = false, mold = null) {
   if (forChange && m.change_mode && cfg().modes[m.change_mode]) { name = m.change_mode; m = cfg().modes[name]; }
   return { name, why, ...m };
 }
-export const agents = () => { const a = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/agents.json'), 'utf8')); delete a._note; return a; };
+export const agents = () => { const a = JSON.parse(fs.readFileSync(path.join(CONFIG, 'agents.json'), 'utf8')); delete a._note; return a; };
 
 /** Domain packs: generic.md always, plus every pack whose keywords appear in the text. Returns {text, packs}. */
 export function domainHints(text, only = null) {
-  const dir = path.join(ROOT, 'config/domains'); const lc = String(text).toLowerCase(); const packs = []; let out = '';
+  const dir = path.join(CONFIG, 'domains'); const lc = String(text).toLowerCase(); const packs = []; let out = '';
   for (const f of fs.readdirSync(dir).sort()) {
     const body = fs.readFileSync(path.join(dir, f), 'utf8'); const kw = (body.match(/^keywords:\s*(.*)$/m)?.[1] ?? '').split(',').map(s => s.trim()).filter(Boolean);
     if (only ? (f === 'generic.md' || only.includes(f.replace('.md', ''))) : (f === 'generic.md' || kw.filter(k => lc.includes(k)).length >= 2)) { packs.push(f.replace('.md', '')); out += `\n[${f}]\n` + body.replace(/^keywords:.*\n/m, ''); }

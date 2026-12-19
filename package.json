@@ -1,1 +1,1 @@
-{"type":"module","scripts":{"start":"node src/index.js","serve":"node src/server.js","test":"export RETRY_BASE_MS=5; for m in test test-panel test-auto test-escalate test-fallback; do node scripts/selftest.js $m | grep -E '^(PASS|FAIL)' | sed \"s/^/[$m] /\"; done"}}
+{"type":"module","scripts":{"start":"node src/index.js","serve":"node src/server.js","image":"node scripts/image.js","test":"export RETRY_BASE_MS=5; for m in test test-panel test-auto test-escalate test-fallback; do node scripts/selftest.js $m | grep -E '^(PASS|FAIL)' | sed \"s/^/[$m] /\"; done"}}

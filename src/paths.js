@@ -5,6 +5,8 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const WORK = process.env.SIMHOURS_WORKDIR || path.join(ROOT, 'work');
 // Where records (ledger, conversations, deliveries, RELEASES.md) are written. Tests set HARNESS_OUT elsewhere so they never pollute the submitted records.
 export const OUT = process.env.HARNESS_OUT || ROOT;
+// Config (modes, agents, prices, domain packs) is re-read on every use; mount another directory here to change it without rebuilding the image.
+export const CONFIG = process.env.HARNESS_CONFIG || path.join(ROOT, 'config');
 
 // Load .env (gitignored) into process.env without overriding real environment variables. Keys are never logged or written elsewhere.
 import fs from 'node:fs';

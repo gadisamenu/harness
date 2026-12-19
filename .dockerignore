@@ -1,6 +1,14 @@
-data
-.env
-work
 .git
+.env
+data
+work
 legacy
 scripts
+node_modules
+dev-evidence
+conversations
+ledger
+deliveries
+RELEASES.md
+releases.jsonl
+*.log

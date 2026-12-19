@@ -5,10 +5,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { ROOT, OUT } from './paths.js';
+import { OUT, CONFIG } from './paths.js';
 import { agents } from './modes.js';
 
-const prices = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'config/prices.json'), 'utf8'));
+const prices = () => JSON.parse(fs.readFileSync(path.join(CONFIG, 'prices.json'), 'utf8'));
 
 const BASE = process.env.SIMHOURS_MODEL_ANTHROPIC_BASE_URL || (process.env.ANTHROPIC_API_KEY ? 'https://api.anthropic.com' : '');
 const KEY = process.env.SIMHOURS_MODEL_API_KEY || process.env.ANTHROPIC_API_KEY || '';

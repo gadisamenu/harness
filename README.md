@@ -10,8 +10,15 @@ echo 'RELAY_KEY=swrelay.v1....' > .env; echo 'SIMHOURS_HOST=https://simhours.10a
 node src/index.js
 
 # https mode (the container image; Sim Hours calls $PORT)
-PORT=8080 node src/server.js          # or: docker build -t delivery-harness . && docker run -p 8080:8080 ...
+PORT=8080 node src/server.js          # or the container: npm run image && docker run -p 8080:8080 delivery-harness:latest
 ```
+
+**The image is built once, not per task.** Every order, build, gate, change order and blue-green switch runs as node processes inside the one running container, so none of them needs a docker build. Rebuild only when harness code (`src/`, `template/`, `package.json`, `Dockerfile`) changes:
+
+- `npm run image` tags the image with a hash of everything the Dockerfile copies and skips the build when an image with that tag exists. `node scripts/image.js --print` shows the tag and whether a build is needed.
+- The Dockerfile puts its layers in order from least to most often changed (OS packages, then template, config, src), so a code change rebuilds only the last few small `COPY` layers. The harness has no npm dependencies, so there is no install step.
+- Config is re-read on every use from `$HARNESS_CONFIG` (default `/app/config`). To change modes, agents, prices or domain packs without rebuilding, run `docker run -v $PWD/config:/app/config ...`. Mode switches also work live with `POST /mode`.
+- Mount `$SIMHOURS_WORKDIR` as a volume (`-v harness-work:/app/work`) so product repos and process state survive a container restart.
 
 Environment: `SIMHOURS_MODEL_ANTHROPIC_BASE_URL`, `SIMHOURS_MODEL_API_KEY`, `SIMHOURS_BUDGET_USD` (model access and spend cap), `SIMHOURS_GIT_REMOTE` (product repos are pushed to `<remote>/<product>.git`, branch main plus tags), `SIMHOURS_WORKDIR` (product repos, checks repos, process state; default ./work), `HARNESS_OUT` (where ledger/, conversations/, deliveries/, RELEASES.md are written; default repo root).
 
