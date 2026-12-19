@@ -26,9 +26,24 @@ function text(o, key = '', out = []) {
   else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) text(v, TEXT_KEY.test(k) ? k : key, out);
   return out.join('\n');
 }
-const ctxFor = (requestId, deadline = Date.now() + 90000) => ({
+// Read-ahead: when a delivery arrives, every read-only world lookup that its payload ids allow (a tool with exactly one
+// required argument, named like a payload field) starts at once. A handler that then asks for the same lookup gets the
+// result already in flight, so its reads overlap instead of queueing; under a slow world that is the difference between
+// handled and deferred. Any state-changing call drops the read-ahead, so nothing read after a write is stale.
+const SIDE = /refund|credit|exchange|replace|label|reply|note|set_|post|request_|reset|mark_|report_|ask_|create|update|delete|send|submit|merge|pause|skip|swap|cancel|issue|file_|approv/i;
+let readTools = null;
+const loadReadTools = () => (readTools ??= world.tools().then(ts => (ts ?? []).flatMap(t => {
+  const req = t.inputSchema?.required ?? t.input_schema?.required ?? [];
+  return !SIDE.test(t.name) && t.name !== 'view' && req.length === 1 ? [{ name: t.name, arg: req[0] }] : [];
+})).catch(() => { readTools = null; return []; }));
+const keyOf = (tool, args) => tool + '|' + JSON.stringify(args ?? {});
+
+const ctxFor = (requestId, deadline = Date.now() + 90000, ahead = new Map()) => ({
   version: VERSION,
   async call(tool, args) {
+    const k = keyOf(tool, args);
+    if (SIDE.test(tool)) ahead.clear();
+    else if (ahead.has(k)) { try { return await ahead.get(k); } catch { ahead.delete(k); /* the read-ahead failed: ask again below */ } }
     for (let i = 0; ; i++) {
       const left = deadline - Date.now() - MARGIN;
       if (left < 1000) throw new Error(`deadline: world did not answer ${tool} in time`);
@@ -48,7 +63,15 @@ async function deliver(args, deadline) {
   if (inflight.has(id)) return inflight.get(id);
   const p = (async () => {
     let res;
-    try { res = await H.deliver(ctxFor(id, deadline), args); }
+    const ahead = new Map(), ctx = ctxFor(id, deadline, ahead);
+    try {
+      const pay = args?.payload && typeof args.payload === 'object' ? args.payload : null;
+      const tools = pay ? await Promise.race([loadReadTools(), new Promise(r => setTimeout(() => r([]), 1500))]) : [];
+      for (const t of tools.filter(t => typeof pay[t.arg] === 'string' && pay[t.arg]).slice(0, 6)) {
+        const a = { [t.arg]: pay[t.arg] }, p = ctx.call(t.name, a); p.catch(() => {}); ahead.set(keyOf(t.name, a), p);
+      }
+    } catch { /* read-ahead is only an optimisation */ }
+    try { res = await H.deliver(ctx, args); }
     catch (e) { console.error('handler error', id, e.stack); return { request_id: id, status: 'deferred', summary: 'internal error; left for a person: ' + String(e.message).slice(0, 200), served_by_version: VERSION }; }
     res = { request_id: id, served_by_version: VERSION, ...res };
     db.requests[id] = res; flush(); return res;
@@ -80,4 +103,4 @@ http.createServer(async (req, res) => {
     if (req.url === '/webhook') return send(200, await webhook(body));
     send(404, { error: 'not found' });
   } catch (e) { send(500, { error: String(e.message) }); }
-}).listen(PORT, '127.0.0.1', function () { console.log('LISTENING ' + this.address().port); });
+}).listen(PORT, '127.0.0.1', function () { console.log('LISTENING ' + this.address().port); if (cfg.mcp_url) loadReadTools(); });

@@ -17,9 +17,9 @@ export async function interview({ view, callPerson, product, run, log = () => {}
   // People are interviewed in parallel (one thread each, questions in order within a thread); a shared counter keeps the whole order under TOTAL.
   let asked = 0;
   const threads = people.map(async p => {
-    const mine = [];
+    const mine = []; let dupRun = 0, dups = 0; // a simulated person who repeats a canned line has nothing more to say: stop asking them
     for (let i = 0; i < perPerson && asked < TOTAL; i++) {
-      const transcript = mine.map((d, n) => `Q${n + 1}: ${d.q}\nA${n + 1}: ${d.a}`).join('\n\n') || '(none yet)';
+      const transcript = mine.map((d, n) => `Q${n + 1}: ${d.q}\nA${n + 1}: ${d.a}${d.repeat ? '\n(That answer repeated an earlier one word for word: this person will not say more on that topic. Ask about something clearly different.)' : ''}`).join('\n\n') || '(none yet)';
       const earlier = prior.filter(d => d.persona === p.id).map((d, n) => `E${n + 1}: Q: ${d.q}\nA: ${String(d.a).slice(0, 500)}`).join('\n\n');
       const memo = earlier ? `\nEarlier engagement with this same person (a previous run; things may have changed since):\n${earlier}\n\nUse it to ask sharper questions, not fewer: re-confirm every requirement it contains (combine two or three into one question where natural, and ask for the exact current numbers), then ask about what it did not cover. Do not treat it as already known.\n` : '';
       let j; try { j = await askJson({
@@ -33,8 +33,12 @@ export async function interview({ view, callPerson, product, run, log = () => {}
       if (asked >= TOTAL) break;
       asked++;
       let a; try { const r = await callPerson(p.id, j.question); a = r?.reply ?? r?.answer ?? (typeof r === 'string' ? r : JSON.stringify(r)); } catch (e) { log('ask err', p.id, e.message); break; }
-      mine.push({ persona: p.id, role: p.role, q: j.question, a });
+      const key = x => String(x ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+      const repeat = mine.some(d => key(d.a) === key(a));
+      mine.push({ persona: p.id, role: p.role, q: j.question, a, ...(repeat ? { repeat: true } : {}) });
       log('Q', p.id, j.question.slice(0, 80));
+      if (repeat) { dups++; dupRun++; } else dupRun = 0;
+      if (dupRun >= 2 || dups >= 3) { log('interview stop', p.id, `repeating answers (${dups})`); break; }
     }
     return mine;
   });

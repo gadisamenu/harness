@@ -58,6 +58,14 @@ export function closeIssue(dir, n, version) {
 
 function strip(s) { return s.replace(/```file:[^\n]*\n[\s\S]*?```/g, '[code omitted]'); }
 
+/** Tool-like string literals in the code (a known tool namespace prefix, e.g. kitchen_*) that are not real tools; null if the tool list is unknown. */
+export function inventedTools(code, tools) {
+  const names = new Set((tools ?? []).map(t => t.name)); if (!names.size) return null;
+  const prefixes = new Set([...names].filter(n => n.includes('_')).map(n => n.split('_')[0]));
+  const lits = [...String(code).matchAll(/['"`]([a-z][a-z0-9]*_[a-z0-9_]+)['"`]/g)].map(m => m[1]);
+  return [...new Set(lits.filter(l => prefixes.has(l.split('_')[0]) && !names.has(l)))];
+}
+
 /** Build one version. Returns {ok, version, commit, gate, rounds}. Agents and rounds come from the current mode (see config/modes.json). */
 export async function buildVersion({ pid, mold, tools, samples, run, issue, version, prev = null, changeText = null, changedRules = [], onStage = () => {} }) {
   const dir = productDir(pid); const t0 = Date.now(); const stage = changeText ? 'change_build' : 'builder';
@@ -104,6 +112,8 @@ ${toolSigs(tools)}\n\nSample tool responses: ${JSON.stringify(samples).slice(0, 
     fs.writeFileSync(path.join(dir, 'handlers.js'), code);
     onStage('testing', `gate round ${rounds + 1}`);
     try { results = await runChecks({ pid, dir, cases }); } catch (e) { results = [{ name: 'load', rule: '-', ok: false, fails: ['handlers.js failed to load: ' + e.message.slice(0, 200)] }]; }
+    const ghost = inventedTools(code, tools);
+    if (ghost) results.push({ name: 'every world tool the code calls exists', rule: 'contract', ok: !ghost.length, fails: ghost.length ? [`calls tools the world does not have: ${ghost.join(', ')}. Use only tools from the tool list; drop the call or use the real tool that gives the same data.`] : [] });
     const pass = results.filter(r => r.ok).length, moneyFail = results.filter(r => !r.ok && r.money).length;
     ledger({ kind: 'gate', product: pid, run, issue, version, round: rounds + 1, passed: pass, total: results.length, money_failed: moneyFail });
     if (!best || pass > best.pass || (pass === best.pass && moneyFail < best.moneyFail)) best = { code, results, pass, moneyFail };
