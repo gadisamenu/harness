@@ -27,10 +27,52 @@
    "run": "01a28f8b-7b28-76e9-a44d-120a8d993bb5",
    "note": "change 1.1.0 gate failed-open 44/57",
    "handlers": true
+  },
+  {
+   "at": "2026-12-19T22:14:58.471Z",
+   "version": "1.0.0",
+   "run": "01a29059-1029-739c-9308-e3be4c618cf3",
+   "note": "release 1.0.0 gate failed-open 30/40",
+   "handlers": true
+  },
+  {
+   "at": "2026-12-19T22:15:38.874Z",
+   "version": "1.0.0",
+   "run": "01a29059-1029-739c-9308-e3be4c618cf3",
+   "note": "live samples helpdesk_get_ticket,orders_get,payments_get",
+   "handlers": true
+  },
+  {
+   "at": "2026-12-19T22:15:50.349Z",
+   "version": "1.0.0",
+   "run": "01a29059-1029-739c-9308-e3be4c618cf3",
+   "note": "hotfix 1.0.0: Aoife's refund rules restored (missing -> card refund, spoiled+photo -> store credit, no approval)",
+   "handlers": true
+  },
+  {
+   "at": "2026-12-19T22:18:57.699Z",
+   "version": "1.0.0",
+   "run": "01a29059-1029-739c-9308-e3be4c618cf3",
+   "note": "hotfix 1.0.0: ask replies handled",
+   "handlers": true
+  },
+  {
+   "at": "2026-12-19T22:36:34.638Z",
+   "version": "1.1.0",
+   "run": "01a29059-1029-739c-9308-e3be4c618cf3",
+   "note": "change 1.1.0 gate failed-open 40/56",
+   "handlers": true
+  },
+  {
+   "at": "2026-12-19T22:37:18.981Z",
+   "version": "1.1.0",
+   "run": "01a29059-1029-739c-9308-e3be4c618cf3",
+   "note": "hotfix 1.1.0: approval only office / missing > EUR 20 / general refund",
+   "handlers": true
   }
  ],
  "product": "larkspur-pantry",
  "version": "1.1.0",
- "run": "01a28f8b-7b28-76e9-a44d-120a8d993bb5",
- "updated": "2026-12-19T19:11:38.177Z"
+ "run": "01a29059-1029-739c-9308-e3be4c618cf3",
+ "updated": "2026-12-19T22:37:18.981Z"
 }

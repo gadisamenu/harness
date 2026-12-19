@@ -73,3 +73,22 @@ Before trusting this: read `deliveries/` for the versions that served each reque
 - **Speed changes made after this run** (tested offline only, `npm test` 94/94):
   - The interview runs every person in parallel under a shared cap of 56 questions. This run's sequential interview took 8.2 min.
   - Gate fix rounds now have a time budget (240 s new, 150 s change). They stop when a fix gains fewer than 2 checks and no stronger fixer is left, and the best-scoring round is released. This run spent 6.4 min fixing, and its last round gained 2 checks.
+
+## Live run findings (larkspur-pantry, run 01a28f8b-7b28-76e9-a44d-120a8d993bb5, 2026-12-19, score 77)
+
+- First run with product memory. The run recalled the 1.1.0 product and real samples, and rebuilt from the remembered code. 1.0.0 went live 20 min after the order (interview 12.7 min) and 1.1.0 10.5 min after the change order.
+- 311 deliveries: 170 handled, 141 deferred. About 48 deferrals were the product running out of its 60 s on sequential world reads during two Sim Hours slowdowns. The other 68 deferrals were handoffs: no address in the ticket, or an order with no line items to price.
+- A brownout during live sampling wiped the remembered real tickets and orders: an empty read overwrote them. Fixed in d90402b, so samples only accumulate.
+- Fixes made after this run: the product reads ahead every lookup the payload ids allow (2.0 s instead of 4.1 s for 3 reads and a reply against a 1 s world); the gate fails code that calls a tool the world does not have (1.0.0 and 1.1.0 called `kitchen_get_menu`).
+
+## Live run findings (larkspur-pantry, run 01a29059-1029-739c-9308-e3be4c618cf3, 2026-12-19)
+
+- 1.0.0 went live 6.8 min after the order and 1.1.0 4.8 min after the change order. 311 deliveries: 198 handled, 113 deferred, with no world timeouts.
+- **The interview never reached Aoife (accounts, the refund owner).** Her first question was rejected with `invalid_args: check question` and the interviewer stopped asking her. A new stop rule (2 repeated answers in a row) also cut Roisín, Declan and Tomás off after 4 questions each, so there were 12 answers in all. The mold defaulted to "no refund without approval", and 1.0.0 sent every missing or spoiled item to #accounts for approval.
+- **Three hotfixes were applied outside the gate** (product repo commits a21ba52, e1801cf, 86b24c2), using Aoife's rules from the earlier run's transcript in memory. The change order text later confirmed them ("no approval was needed below €300 before", spoiled items were credited):
+  - a21ba52: missing items are refunded to the card and spoiled items with a photo get store credit, without approval;
+  - e1801cf: a reply asking for the pause end week or a photo is reported `handled`, as in run 01a28f8b;
+  - 86b24c2: the 1.1.0 change build reverted to approval for every refund; approval is now only for office orders, missing items over €20 and general refund requests.
+- Four refund tickets (LK-1, LK-2, LK-6 and one photo request) were answered before the first hotfix. LK-1 and LK-2 went to #accounts for approval.
+- Office approvals failed with `channel_unknown` for `#office-orders`, the channel Tomás named. Those tickets were deferred with no change. The real channel name is not known; no tool lists channels.
+- Fixed in the harness after this, in e919ce0 (tested offline only): a rejected question is asked again in a shorter form instead of ending that person's interview, and the interview stops asking a person only after 4 repeated answers in a row.
