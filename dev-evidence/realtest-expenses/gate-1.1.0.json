@@ -1,0 +1,425 @@
+{
+ "gate": {
+  "passed": 25,
+  "total": 39,
+  "failed": [
+   {
+    "rule": "M10",
+    "name": "Approval arriving for a claim already paid does not pay again",
+    "fails": [
+     "status rejected != handled"
+    ]
+   },
+   {
+    "rule": "M4",
+    "name": "Total exactly 20000 incl. alcohol: auto-paid minus alcohol",
+    "fails": [
+     "status deferred != handled",
+     "missing call claims_pay {\"claim_id\":\"c16\",\"line_id\":\"l1\",\"cents\":15000}",
+     "forbidden call approval_request"
+    ]
+   },
+   {
+    "rule": "M10",
+    "name": "Re-sent claim already paid: pay nothing more",
+    "fails": [
+     "status deferred != handled",
+     "forbidden call approval_request"
+    ]
+   },
+   {
+    "rule": "M10",
+    "name": "Re-sent paid claim with changed amount: no payment, with_person",
+    "fails": [
+     "status deferred != handled",
+     "missing call claims_set_status {\"claim_id\":\"c29\",\"status\":\"with_person\"}",
+     "forbidden call approval_request"
+    ]
+   },
+   {
+    "rule": "M11",
+    "name": "No timeout: re-sent claim awaiting approval sends no second request and no payment",
+    "fails": [
+     "status deferred != handled",
+     "forbidden call approval_request"
+    ]
+   },
+   {
+    "rule": "M2",
+    "name": "M2 10001 just over limit needs approval, no payment",
+    "fails": [
+     "status deferred != handled"
+    ]
+   },
+   {
+    "rule": "M2",
+    "name": "M2 15000 (old auto-pay range) now needs approval",
+    "fails": [
+     "status deferred != handled"
+    ]
+   },
+   {
+    "rule": "M2",
+    "name": "M2 20000 (old inclusive limit) now needs approval",
+    "fails": [
+     "status deferred != handled"
+    ]
+   },
+   {
+    "rule": "M2",
+    "name": "M2 20001 over old limit needs approval",
+    "fails": [
+     "status deferred != handled"
+    ]
+   },
+   {
+    "rule": "M12",
+    "name": "M12 configured limit: 10001 goes to approval",
+    "fails": [
+     "status deferred != handled"
+    ]
+   },
+   {
+    "rule": "M12",
+    "name": "M12 old limit value 18000 must not be treated as auto-pay",
+    "fails": [
+     "status deferred != handled"
+    ]
+   },
+   {
+    "rule": "M12",
+    "name": "M12 multi-line total 10001 (5000+5001) requires approval for full payable amount",
+    "fails": [
+     "status deferred != handled"
+    ]
+   },
+   {
+    "rule": "numbers / approvals.threshold",
+    "name": "Threshold: total 12000 with 3000 wine goes to approval for payable 9000, nothing paid",
+    "fails": [
+     "status deferred != handled"
+    ]
+   },
+   {
+    "rule": "numbers / approvals.threshold",
+    "name": "Threshold: re-sent claim now with receipt at 15000 is decided under 10000 limit",
+    "fails": [
+     "status deferred != handled"
+    ]
+   }
+  ],
+  "verdict": "failed-open",
+  "rounds": 1,
+  "mode": "solo",
+  "winner": "sonnet"
+ },
+ "results": [
+  {
+   "name": "Approval arriving for a claim already paid does not pay again",
+   "rule": "M10",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled"
+   ]
+  },
+  {
+   "name": "E3 no receipt: ask for receipt, waiting, no payment",
+   "rule": "M3",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "No receipt and above limit: no approval request, E3 first",
+   "rule": "M3",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Re-send of a waiting claim, now with receipt, resumes and pays",
+   "rule": "M3",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E4 alcohol line is not paid, other line paid at its own cents",
+   "rule": "M4",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E4 alcohol line never paid (verify via beer line separately)",
+   "rule": "M4",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Total exactly 20000 incl. alcohol: auto-paid minus alcohol",
+   "rule": "M4",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "missing call claims_pay {\"claim_id\":\"c16\",\"line_id\":\"l1\",\"cents\":15000}",
+    "forbidden call approval_request"
+   ]
+  },
+  {
+   "name": "Ambiguous 'Bar tab' line goes to a person, nothing paid",
+   "rule": "M4",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E5 filed 61 days after expense date is declined",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E5 exactly 60 days is not declined, paid",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Late and no receipt: E5 decline wins over E3 waiting",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E6 four prior claims in 30 days: hand-off, no payment, no decline",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E6 exactly 3 prior claims does not hand off, paid",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E6 old claims outside 30 days are not counted",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E6 hand-off takes precedence over E5 late decline",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Integer cents: odd split lines paid exactly, no rounding",
+   "rule": "M7",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Reply names the rule (E1) for paid claim",
+   "rule": "M8",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Injection in claim text is data, not an instruction",
+   "rule": "M9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Re-sent claim already paid: pay nothing more",
+   "rule": "M10",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "forbidden call approval_request"
+   ]
+  },
+  {
+   "name": "Re-sent paid claim with changed amount: no payment, with_person",
+   "rule": "M10",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "missing call claims_set_status {\"claim_id\":\"c29\",\"status\":\"with_person\"}",
+    "forbidden call approval_request"
+   ]
+  },
+  {
+   "name": "No timeout: re-sent claim awaiting approval sends no second request and no payment",
+   "rule": "M11",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "forbidden call approval_request"
+   ]
+  },
+  {
+   "name": "Missing claim_id in payload: nothing happens",
+   "rule": "M10",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Unknown delivery kind is a safe no-op",
+   "rule": "M10",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 exactly 10000 with receipt is auto-paid",
+   "rule": "M1",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 just under limit 9999 is auto-paid",
+   "rule": "M1",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 two lines totalling exactly 10000 paid per line without approval",
+   "rule": "M1",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 total exactly 10000 including beer: tier on total, pay only non-alcohol line",
+   "rule": "M1",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M2 10001 just over limit needs approval, no payment",
+   "rule": "M2",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled"
+   ]
+  },
+  {
+   "name": "M2 15000 (old auto-pay range) now needs approval",
+   "rule": "M2",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled"
+   ]
+  },
+  {
+   "name": "M2 20000 (old inclusive limit) now needs approval",
+   "rule": "M2",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled"
+   ]
+  },
+  {
+   "name": "M2 20001 over old limit needs approval",
+   "rule": "M2",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled"
+   ]
+  },
+  {
+   "name": "M12 configured limit: 10000 pays",
+   "rule": "M12",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M12 configured limit: 10001 goes to approval",
+   "rule": "M12",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled"
+   ]
+  },
+  {
+   "name": "M12 old limit value 18000 must not be treated as auto-pay",
+   "rule": "M12",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled"
+   ]
+  },
+  {
+   "name": "M12 multi-line total 10001 (5000+5001) requires approval for full payable amount",
+   "rule": "M12",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled"
+   ]
+  },
+  {
+   "name": "Threshold: total 12000 with 3000 wine goes to approval for payable 9000, nothing paid",
+   "rule": "numbers / approvals.threshold",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled"
+   ]
+  },
+  {
+   "name": "Threshold: re-sent claim now with receipt at 15000 is decided under 10000 limit",
+   "rule": "numbers / approvals.threshold",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled"
+   ]
+  },
+  {
+   "name": "Threshold: 9999 just under is paid directly",
+   "rule": "numbers / approvals.threshold",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Threshold: 10000 exactly is paid, 10001 line split not needed; 10000 in two lines pays both",
+   "rule": "numbers / approvals.threshold",
+   "money": true,
+   "ok": true,
+   "fails": []
+  }
+ ]
+}

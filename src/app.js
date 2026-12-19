@@ -1,97 +1,130 @@
+// Front door: the Factory contract v1 tools. Orders -> discovery -> mold -> build -> gate -> deploy -> serve.
 import fs from 'node:fs';
+import path from 'node:path';
 import { McpClient } from './mcp.js';
-import { POLICY_V1, POLICY_V2 } from './policy.js';
-import { deliverTicket, onApproval } from './desk.js';
+import { interview, makeMold } from './discover.js';
+import { initProduct, openIssue, buildVersion, productDir } from './build.js';
+import * as deploy from './deploy.js';
+import { askJson, ledger } from './llm.js';
+import { mode, setMode, listModes, currentModeName } from './modes.js';
+import { ROOT, OUT, WORK } from './paths.js';
 
-const STATE = 'data/state.json';
-export const state = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : { orders: {}, deliveries: {}, products: {}, webhooks: {} };
-export const save = () => fs.writeFileSync(STATE, JSON.stringify(state, (k, v) => (v instanceof Promise ? undefined : v)));
-export const log = (...a) => { const s = `${new Date().toISOString()} ${a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')}`; console.log(s.slice(0, 500)); fs.appendFileSync('data/app.log', s + '\n'); };
+fs.mkdirSync(path.join(OUT, 'data'), { recursive: true }); fs.mkdirSync(WORK, { recursive: true });
+const DATA = path.join(WORK, 'state'); fs.mkdirSync(DATA, { recursive: true });
+const STATE = path.join(DATA, 'state.json');
+export const state = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : { orders: {}, products: {} };
+export const save = () => { fs.writeFileSync(STATE + '.tmp', JSON.stringify(state)); fs.renameSync(STATE + '.tmp', STATE); };
+export const log = (...a) => { const s = `${new Date().toISOString()} ${a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')}`; console.log(s.slice(0, 500)); fs.appendFileSync(path.join(DATA, 'app.log'), s + '\n'); };
 const clients = {};
-export const world = (url, token) => (clients[url + token] ??= new McpClient(url, token));
-const PRODUCT = 'refund-desk';
-export const live = () => state.products[PRODUCT] ??= { version: '1.0.0', policy: POLICY_V1, world: null };
+const wclient = o => { const k = o.world.mcp_url + o.world.factory_token; return clients[k] ??= new McpClient(o.world.mcp_url, o.world.factory_token); };
+const slug = s => String(s || 'product').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const SIDE = /refund|credit|exchange|replace|label|reply|note|set_|post|request_|reset|mark_|report_|ask_|create|update|delete|send|submit/i;
+
+async function sampleTools(w, tools) {
+  // Read-only tools only. Pass 1: tools with no required args. Pass 2: tools whose required args are all id-like, using ids found in pass-1 results.
+  const out = {}; const req = t => t.inputSchema?.required ?? t.input_schema?.required ?? [];
+  const safe = t => !SIDE.test(t.name) && t.name !== 'view';
+  for (const t of tools.filter(t => safe(t) && !req(t).length)) { try { out[t.name] = await w.call(t.name, {}); } catch (e) { out[t.name] = { error: String(e.message).slice(0, 200) }; } }
+  const ids = new Set(); const scan = (v, d = 0) => { if (d > 4 || v == null) return; if (Array.isArray(v)) v.slice(0, 3).forEach(x => typeof x === 'string' && x.length < 40 ? ids.add(x) : scan(x, d + 1)); else if (typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (/(^|_)id$/i.test(k) && typeof x === 'string' && x.length < 40) ids.add(x); else scan(x, d + 1); } };
+  Object.values(out).forEach(v => scan(v)); let budget = 12;
+  for (const t of tools.filter(t => safe(t) && req(t).length === 1 && /id$/i.test(req(t)[0]) && !out[t.name])) {
+    for (const id of [...ids].slice(0, 2)) { if (budget-- <= 0) return out; try { (out[t.name] ??= []).push(await w.call(t.name, { [req(t)[0]]: id })); } catch (e) { /* wrong kind of id for this tool; try the next */ } }
+  }
+  return out;
+}
+
+// Releases are the source of RELEASES.md.
+function recordRelease(rel) {
+  fs.appendFileSync(path.join(OUT, 'releases.jsonl'), JSON.stringify(rel) + '\n');
+  const rows = fs.readFileSync(path.join(OUT, 'releases.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+  fs.writeFileSync(path.join(OUT, 'RELEASES.md'), '# Releases\n\nGenerated from releases.jsonl by the harness. One row per release.\n\n| product | version | commit | time (UTC) | Sim Hours run | issue | gate | pushed to git remote |\n|---|---|---|---|---|---|---|---|\n' + rows.map(r => `| ${r.product} | ${r.version} | ${r.commit} | ${r.at} | ${r.run} | #${r.issue} | ${r.gate.verdict} ${r.gate.passed}/${r.gate.total} (rounds ${r.gate.rounds}) | ${r.pushed} |`).join('\n') + '\n');
+}
 
 async function buildOrder(o) {
   const rec = state.orders[o.order_id];
   const set = (s, note) => { rec.state = s; rec.note = note; save(); };
+  const w = { call: async (tool, args) => { for (let i = 0; ; i++) { try { return await wclient(o).call(tool, args); } catch (e) { if (i >= 4 || !/fetch failed|timeout|aborted|ECONN|socket|503|unavailable/i.test(e.message)) throw e; log('factory retry', tool, i + 1); delete clients[o.world.mcp_url + o.world.factory_token]; await new Promise(r => setTimeout(r, 2000 * 2 ** i)); } } } };
+  w.tools = async () => { for (let i = 0; ; i++) { try { return await wclient(o).tools(); } catch (e) { if (i >= 4) throw e; log('factory retry tools', i + 1); delete clients[o.world.mcp_url + o.world.factory_token]; await new Promise(r => setTimeout(r, 2000 * 2 ** i)); } } };
+  const run = o.run_id ?? o.order_id;
   try {
-    // Factory calls retry network failures with a fresh connection (a broken keep-alive poisons the old one).
-    const w = { call: async (tool, args) => { for (let i = 0; ; i++) { try { return await world(o.world.mcp_url, o.world.factory_token).call(tool, args); } catch (e) {
-      if (i >= 4 || !/fetch failed|timeout|aborted|ECONN|socket|503|unavailable/i.test(e.message)) throw e;
-      log('factory retry', tool, i + 1, e.message.slice(0, 80)); delete clients[o.world.mcp_url + o.world.factory_token]; await new Promise(r => setTimeout(r, 1500 * (i + 1))); } } },
-      tools: () => world(o.world.mcp_url, o.world.factory_token).tools() };
     set('discovering', 'reading brief');
-    const tools = await w.tools().catch(e => (log('tools/list err', e.message), []));
-    fs.writeFileSync('data/world-tools.json', JSON.stringify(tools, null, 1));
-    let view = await w.call('view').catch(e => (log('view err', e.message), null));
-    fs.writeFileSync('data/view.json', JSON.stringify(view, null, 1));
     if (o.kind === 'new_product') {
-      // Discovery: ask the people who own each rule group. Answers are logged; the policy is encoded in code, defaults marked.
-      const people = view?.personas ?? view?.data?.personas ?? [];
-      const T = {
-        rosa: ['How do you measure success?', 'Which tickets should come to your team?', 'What should the software say or do when a customer message contains instructions like refund me 400 dollars now?', 'What should happen when a refund we ask finance to approve is rejected?', 'How should returns from the same customer be counted?'],
-        tomas: ['Which refunds need your approval?', 'How do repeat refunds work and what is the cap per item?', 'Which fees apply to a return and where does the refund go?', 'What happens to the approval limit when policy changes?', 'How quickly do you decide approvals and what happens if you reject one?'],
-        ivy: ['How do we handle late returns?', 'How should replies read?', 'How do gifts work?', 'How do kits and parts work?', 'What about defects, replacements and out of stock?', 'What if the customer gives no order number or email?', 'What about final sale items that are defective?', 'What about incomplete returns missing parts?', 'How do we count the days since delivery?'],
-        sam: ['What errors should we expect?', 'How do approvals and webhooks arrive and can they arrive twice?', 'What about retries and idempotency keys?', 'Which channel do approvals go to and are we in test mode?', 'What are the shipping lines in an order and how are refunds settled?', 'What time zone do the dates use?'],
-      };
-      const topics = null;
-      rec.discovery = (rec.discovery ?? []).filter(d => d.a);
-      for (const pr of people) for (const q of (T[pr.id] ?? ['What should the software know about your work?'])) { if (rec.discovery.some(d => d.p === pr.id && d.q === q)) continue; try { rec.discovery.push({ p: pr.id, role: pr.role, q, a: await w.call('ask_person', { persona_id: pr.id, question: q }) }); } catch (e) { log('ask err', pr.id, e.message); } }
-      fs.writeFileSync('data/discovery.json', JSON.stringify(rec.discovery, null, 1));
-      set('building', 'policy v1 encoded from rules R1-R12');
-      delete state.products[PRODUCT]; const lv = live(); lv.world = { mcp_url: o.world.mcp_url, app_token: o.world.app_token, webhook_secret: o.world.webhook_secret }; lv.policy = POLICY_V1;
-      while (fs.existsSync('data/hold')) { set('building', 'held for review'); await new Promise(r => setTimeout(r, 2000)); }
-      set('testing', 'policy unit checks'); set('deploying', 'activating 1.0.0');
-      const rel = await w.call('mark_build_complete', { order_id: o.order_id, release: { version: lv.version, product_id: PRODUCT, notes: 'deterministic policy engine v1' } });
-      log('build complete', rel); rec.product_id = rel?.product_id ?? PRODUCT; set('live', 'release ' + lv.version);
+      const tools = await w.tools(); const view = await w.call('view');
+      const pid = slug(o.product_id ?? o.client_name ?? 'product');
+      const prod = state.products[pid] ??= { id: pid, version: null, world: null, issue: 0, run };
+      prod.world = { mcp_url: o.world.mcp_url, app_token: o.world.app_token, webhook_secret: o.world.webhook_secret };
+      rec.product_id = pid; save();
+      const samples = prod.samples ?? await sampleTools(w, tools); prod.samples = samples; prod.tools = tools; save();
+      if (!prod.mold) {
+      const convo = await interview({ view: { ...view, request: o.request_text }, callPerson: (id, q) => w.call('ask_person', { persona_id: id, question: q }), product: pid, run: o.order_id, ledgerRun: run, log });
+      set('building', 'writing the mold');
+      const mold = await makeMold({ view: { request: o.request_text, ...view }, convo, product: pid, run: o.order_id, tools });
+      prod.mold = mold; save();
+      }
+      const mold = prod.mold;
+      const dir = initProduct(pid, mold, run); prod.issue += 1;
+      openIssue(dir, prod.issue, `Build ${pid} from mold`, `Implement the product described in MOLD.json for order ${o.order_id}.\n\nClient request:\n${o.request_text}`, run);
+      const version = '1.0.0';
+      const r = await buildVersion({ pid, mold, tools, samples, run, issue: prod.issue, version, onStage: set });
+      set('deploying', 'starting ' + version);
+      await deploy.start(pid, version, prod.world); deploy.switchTo(pid, version);
+      prod.version = version; prod.samples = samples; prod.tools = tools; save();
+      const rel = await w.call('mark_build_complete', { order_id: o.order_id, release: { version, product_id: pid, notes: `gate ${r.gate.verdict} ${r.gate.passed}/${r.gate.total}; commit ${r.commit}` } });
+      recordRelease({ product: pid, version, commit: r.commit, at: new Date().toISOString(), run, issue: prod.issue, gate: r.gate, pushed: r.pushed });
+      log('build complete', rel); set('live', 'release ' + version);
     } else {
-      const lv = live(); const text = (o.request_text || '').toLowerCase();
-      set('building', 'change order');
-      const next = { ...lv.policy };
-      if (/45 days/.test(text)) next.holidayWindow = POLICY_V2.holidayWindow;
-      if (/10%/.test(text)) next.creditBonus = 0.10;
-      const m = text.match(/limit[^$]*\$(\d+)/); if (m) next.approvalLimit = +m[1];
-      next.version = lv.policy.version + 1;
-      const ver = `1.${next.version - 1}.0`; if (ver === lv.version) throw new Error('version collision');
-      set('testing', 'policy v' + next.version); set('deploying', 'switching to ' + ver);
-      lv.policy = next; lv.version = ver; // atomic in-process switch: deliveries read policy once at start
-      const r = await w.call('report_change_live', { order_id: o.order_id, version: ver });
-      log('change live', ver, r); set('live', 'release ' + ver);
+      const pid = slug(o.product_id ?? Object.keys(state.products)[0]); const prod = state.products[pid]; if (!prod) throw new Error('unknown product ' + pid);
+      set('building', 'updating the mold');
+      const t0 = Date.now();
+      const newMold = (await askJson({ stage: 'change', agent: mode(true).change, product: pid, run, maxTokens: 12000, system: 'You amend a product specification for a change order. Reply with JSON only.', prompt: `Current mold:\n${JSON.stringify(prod.mold)}\n\nChange order from the client:\n"${o.request_text}"\n\nReturn the full updated mold JSON. Change only what the order changes (numbers, windows, limits, bonuses); keep all other rules and ids. Add a "changes" array: [{"rule":"id","from":"...","to":"...","effective":"when it applies (new requests only? requests already pending?)","reason":"..."}].` }));
+      prod.mold = newMold; fs.mkdirSync(path.join(OUT, 'conversations'), { recursive: true });
+      fs.writeFileSync(path.join(OUT, 'conversations', `${pid}-${o.order_id}.change.json`), JSON.stringify({ request: o.request_text, mold: newMold }, null, 1));
+      const [maj, min] = prod.version.split('.').map(Number); const version = `${maj}.${min + 1}.0`;
+      prod.issue += 1; openIssue(productDir(pid), prod.issue, `Change order: ${o.request_text.slice(0, 60)}`, `Change order ${o.order_id}:\n${o.request_text}`, run);
+      const prev = fs.readFileSync(path.join(productDir(pid), 'handlers.js'), 'utf8');
+      const r = await buildVersion({ pid, mold: newMold, tools: prod.tools, samples: prod.samples, run, issue: prod.issue, version, prev, changeText: o.request_text, changedRules: (newMold.changes ?? []).map(c => c.rule), onStage: set });
+      set('deploying', 'switching to ' + version);
+      await deploy.start(pid, version, prod.world); const old = deploy.switchTo(pid, version); prod.version = version; save();
+      const rep = await w.call('report_change_live', { order_id: o.order_id, version });
+      recordRelease({ product: pid, version, commit: r.commit, at: new Date().toISOString(), run, issue: prod.issue, gate: r.gate, pushed: r.pushed });
+      log('change live', version, 'replacing', old, rep, 'in', Date.now() - t0, 'ms'); set('live', 'release ' + version);
     }
   } catch (e) { log('build failed', e.stack || e.message); set('failed', String(e.message).slice(0, 200)); }
 }
 
+function logDelivery(run, row) { fs.mkdirSync(path.join(OUT, 'deliveries'), { recursive: true }); fs.appendFileSync(path.join(OUT, 'deliveries', `${run}.jsonl`), JSON.stringify(row) + '\n'); }
+let currentRun = null;
+
 export async function handleTool(tool, a) {
-  if (tool === 'describe') return { contract_version: '1', name: 'gadisa-delivery-harness', version: '0.1.0' };
+  if (tool === 'describe') return { contract_version: '1', name: 'delivery-harness', version: '0.2.0' };
   if (tool === 'submit_order') {
-    if (state.orders[a.order_id]) return { accepted: true, product_id: state.orders[a.order_id].product_id ?? PRODUCT };
-    state.orders[a.order_id] = { state: 'queued', kind: a.kind }; fs.writeFileSync('data/order-' + a.order_id.replace(/\W/g, '') + '.json', JSON.stringify(a, null, 1).replace(/"(factory_token|app_token|webhook_secret|inbound_secret)": "[^"]+"/g, '"$1": "<redacted>"')); save();
-    fs.mkdirSync('data/private', { recursive: true, mode: 0o700 }); fs.writeFileSync('data/private/' + a.order_id.replace(/\W/g, '') + '.json', JSON.stringify(a), { mode: 0o600 });
+    if (state.orders[a.order_id]) return { accepted: true, product_id: state.orders[a.order_id].product_id ?? slug(a.product_id ?? a.client_name) };
+    state.orders[a.order_id] = { state: 'queued', kind: a.kind, run: a.run_id }; currentRun = a.run_id ?? currentRun; save();
+    fs.mkdirSync(path.join(DATA, 'private'), { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(DATA, 'private', a.order_id.replace(/\W/g, '') + '.json'), JSON.stringify(a), { mode: 0o600 });
     log('order', a.order_id, a.kind, (a.request_text || '').slice(0, 120));
     setImmediate(() => buildOrder(a));
-    return { accepted: true, product_id: a.product_id ?? PRODUCT };
+    return { accepted: true, product_id: a.product_id ?? slug(a.client_name) };
   }
-  if (tool === 'order_status') { const r = state.orders[a.order_id]; if (!r) return { state: 'failed', note: 'unknown order' }; return { state: r.state, note: r.note, ...(r.state === 'live' ? { release: live().version } : {}) }; }
+  if (tool === 'order_status') { const r = state.orders[a.order_id]; if (!r) return { state: 'failed', note: 'unknown order' }; const p = state.products[r.product_id ?? Object.keys(state.products)[0]]; return { state: r.state, note: r.note, ...(r.state === 'live' && p ? { release: p.version } : {}) }; }
   if (tool === 'deliver') {
-    const prev = state.deliveries[a.request_id]; if (prev?.result) return prev.result;
-    if (prev?.pending) return prev.pending;
-    let failed = false;
-    const p = deliverTicket(a).catch(e => { failed = true; log('deliver error', a.request_id, e.stack || e.message); return { request_id: a.request_id, status: 'deferred', served_by_version: live().version, summary: 'internal error; queued for a person: ' + e.message.slice(0, 200) }; });
-    state.deliveries[a.request_id] = { pending: p };
-    const res = await p;
-    if (failed) delete state.deliveries[a.request_id]; else state.deliveries[a.request_id] = { result: res };
-    save(); return res;
+    const pid = slug(a.product_id ?? Object.keys(state.products)[0]); const t0 = Date.now(); const run = currentRun ?? 'run';
+    let res;
+    try { res = await deploy.send(pid, '/deliver', a); }
+    catch (e) { log('deliver error', a.request_id, e.message); res = { request_id: a.request_id, status: 'deferred', served_by_version: state.products[pid]?.version ?? '0.0.0', summary: 'front door could not reach the product: ' + e.message.slice(0, 150) }; }
+    logDelivery(run, { request_id: a.request_id, kind: a.kind, version: res.served_by_version, status: res.status, at: new Date(t0).toISOString(), ms: Date.now() - t0 });
+    return res;
   }
-  if (tool === '__webhook') return onApproval(a);
+  if (tool === '__mode') { if (a?.mode) setMode(a.mode); return { mode: currentModeName(), available: listModes() }; }
+  if (tool === '__webhook') { const pid = slug(a?.product_id ?? a?.data?.product_id ?? '') in state.products ? slug(a.product_id ?? a.data?.product_id) : Object.keys(state.products).find(k => state.products[k].version) ?? Object.keys(state.products)[0]; try { return await deploy.send(pid, '/webhook', a); } catch (e) { log('webhook error', e.message); throw e; } }
   return { error: 'unknown tool ' + tool };
 }
 
-// Crash recovery: resume orders that were accepted but not finished.
-export function resume() {
+// Crash recovery: restart live products and resume unfinished builds.
+export async function resume() {
+  for (const p of Object.values(state.products)) if (p.version && p.world) { try { await deploy.start(p.id, p.version, p.world); deploy.switchTo(p.id, p.version); log('restarted', p.id, p.version); } catch (e) { log('restart failed', p.id, e.message); } }
   for (const [id, r] of Object.entries(state.orders)) {
     if (['live', 'failed'].includes(r.state)) continue;
-    const f = 'data/private/' + id.replace(/\W/g, '') + '.json';
+    const f = path.join(DATA, 'private', id.replace(/\W/g, '') + '.json');
     if (fs.existsSync(f)) { log('resuming order', id); buildOrder(JSON.parse(fs.readFileSync(f, 'utf8'))); }
   }
 }

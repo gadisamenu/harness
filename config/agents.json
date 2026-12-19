@@ -1,0 +1,42 @@
+{
+  "_note": "Registered agents. provider: auto (anthropic-http if SIMHOURS_MODEL_* set, else claude-cli), anthropic-http, openai-http (SIMHOURS_MODEL_OPENAI_BASE_URL), claude-cli, mock (tests only). Add an agent here to make it usable in a mode. For provider auto the order is: Sim Hours model service, then OpenRouter (development key in .env, `openrouter` field = model id there), then the local claude CLI.",
+  "haiku": {
+    "provider": "auto",
+    "model": "claude-haiku-5-5",
+    "openrouter": "anthropic/claude-haiku-5.5"
+  },
+  "sonnet": {
+    "provider": "auto",
+    "model": "claude-sonnet-5-5",
+    "openrouter": "anthropic/claude-sonnet-5.5",
+    "fallback": "haiku"
+  },
+  "opus": {
+    "provider": "auto",
+    "model": "claude-opus-5-5",
+    "openrouter": "anthropic/claude-opus-5.5",
+    "fallback": "sonnet"
+  },
+  "gpt": {
+    "provider": "openai-http",
+    "model": "gpt-5"
+  },
+  "mock": {
+    "provider": "mock",
+    "model": "mock"
+  },
+  "mock-bad": {
+    "provider": "mock",
+    "model": "mock-bad"
+  },
+  "deepseek": {
+    "provider": "openrouter",
+    "model": "deepseek/deepseek-v4.1-flash",
+    "openrouter": "deepseek/deepseek-v4.1-flash"
+  },
+  "mock-flaky": {
+    "provider": "mock",
+    "model": "mock-flaky",
+    "fallback": "mock"
+  }
+}

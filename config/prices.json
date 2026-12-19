@@ -1,0 +1,19 @@
+{
+  "_note": "USD per million tokens, [input, output]. From OpenRouter's public model list (no discount applied), fetched 2026-12-19. Used only when the provider reports no cost itself; OpenRouter and claude-cli report their own cost.",
+  "claude-haiku-5-5": [
+    0.1,
+    0.5
+  ],
+  "claude-sonnet-5-5": [
+    2,
+    10
+  ],
+  "claude-opus-5-5": [
+    4,
+    20
+  ],
+  "deepseek/deepseek-v4.1-flash": [
+    0.05,
+    0.48
+  ]
+}

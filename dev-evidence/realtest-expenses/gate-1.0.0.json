@@ -1,0 +1,397 @@
+{
+ "gate": {
+  "passed": 29,
+  "total": 39,
+  "failed": [
+   {
+    "rule": "M2",
+    "name": "Approval approved by finance lead pays once and solves",
+    "fails": [
+     "status rejected != handled",
+     "missing call claims_pay {\"claim_id\":\"c4\",\"line_id\":\"l1\",\"cents\":30000,\"idempotency_key\":\"c4:l1:pay\"}",
+     "missing call claims_reply {\"claim_id\":\"c4\"}",
+     "missing call claims_set_status {\"claim_id\":\"c4\",\"status\":\"solved\"}"
+    ]
+   },
+   {
+    "rule": "M2",
+    "name": "Approval rejected: no payment, reply citing E2, solved",
+    "fails": [
+     "status rejected != handled",
+     "missing call claims_reply {\"claim_id\":\"c5\"}",
+     "missing call claims_set_status {\"claim_id\":\"c5\",\"status\":\"solved\"}"
+    ]
+   },
+   {
+    "rule": "M2",
+    "name": "Self-approval by the claim's own employee pays nothing, hand-off",
+    "fails": [
+     "status rejected != handled",
+     "missing call claims_set_status {\"claim_id\":\"c6\",\"status\":\"with_person\"}"
+    ]
+   },
+   {
+    "rule": "M10",
+    "name": "Approval arriving for a claim already paid does not pay again",
+    "fails": [
+     "status rejected != handled"
+    ]
+   },
+   {
+    "rule": "M10",
+    "name": "Re-sent claim already paid: pay nothing more",
+    "fails": [
+     "forbidden call claims_pay"
+    ]
+   },
+   {
+    "rule": "M10",
+    "name": "Re-sent paid claim with changed amount: no payment, with_person",
+    "fails": [
+     "missing call claims_set_status {\"claim_id\":\"c29\",\"status\":\"with_person\"}",
+     "forbidden call claims_pay"
+    ]
+   },
+   {
+    "rule": "M11",
+    "name": "No timeout: re-sent claim awaiting approval sends no second request and no payment",
+    "fails": [
+     "status deferred != handled",
+     "forbidden call approval_request"
+    ]
+   },
+   {
+    "rule": "M12",
+    "name": "Limit comes from configuration: raised limit 30000 lets 25000 be paid",
+    "fails": [
+     "status deferred != handled",
+     "missing call claims_pay {\"claim_id\":\"c31\",\"line_id\":\"l1\",\"cents\":25000}",
+     "forbidden call approval_request"
+    ]
+   },
+   {
+    "rule": "M12",
+    "name": "Window from configuration: late window 90 days makes 70-day claim payable",
+    "fails": [
+     "missing call claims_pay {\"claim_id\":\"c32\",\"line_id\":\"l1\",\"cents\":3000}"
+    ]
+   },
+   {
+    "rule": "M2",
+    "name": "Approval repeated for a claim already solved after rejection pays nothing",
+    "fails": [
+     "status rejected != handled"
+    ]
+   }
+  ],
+  "verdict": "failed-open",
+  "rounds": 2,
+  "mode": "solo",
+  "winner": "sonnet"
+ },
+ "results": [
+  {
+   "name": "E1 exactly 20000 cents with receipt is paid in full, no approval",
+   "rule": "M1",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E1 19999 cents just under the limit is paid",
+   "rule": "M1",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E2 20001 cents needs approval, nothing paid",
+   "rule": "M2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Approval approved by finance lead pays once and solves",
+   "rule": "M2",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call claims_pay {\"claim_id\":\"c4\",\"line_id\":\"l1\",\"cents\":30000,\"idempotency_key\":\"c4:l1:pay\"}",
+    "missing call claims_reply {\"claim_id\":\"c4\"}",
+    "missing call claims_set_status {\"claim_id\":\"c4\",\"status\":\"solved\"}"
+   ]
+  },
+  {
+   "name": "Approval rejected: no payment, reply citing E2, solved",
+   "rule": "M2",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call claims_reply {\"claim_id\":\"c5\"}",
+    "missing call claims_set_status {\"claim_id\":\"c5\",\"status\":\"solved\"}"
+   ]
+  },
+  {
+   "name": "Self-approval by the claim's own employee pays nothing, hand-off",
+   "rule": "M2",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call claims_set_status {\"claim_id\":\"c6\",\"status\":\"with_person\"}"
+   ]
+  },
+  {
+   "name": "Approval by someone who is not the finance lead pays nothing",
+   "rule": "M2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Approval for unknown subject pays nothing",
+   "rule": "M2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Unsigned approval webhook pays nothing",
+   "rule": "M2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Approval arriving for a claim already paid does not pay again",
+   "rule": "M10",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled"
+   ]
+  },
+  {
+   "name": "E3 no receipt: ask for receipt, waiting, no payment",
+   "rule": "M3",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "No receipt and above limit: no approval request, E3 first",
+   "rule": "M3",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Re-send of a waiting claim, now with receipt, resumes and pays",
+   "rule": "M3",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E4 alcohol line is not paid, other line paid at its own cents",
+   "rule": "M4",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E4 alcohol line never paid (verify via beer line separately)",
+   "rule": "M4",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Tier uses total incl. alcohol: total 25000, payable 19000 -> approval for 19000",
+   "rule": "M2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Total exactly 20000 incl. alcohol: auto-paid minus alcohol",
+   "rule": "M4",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Ambiguous 'Bar tab' line goes to a person, nothing paid",
+   "rule": "M4",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E5 filed 61 days after expense date is declined",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E5 exactly 60 days is not declined, paid",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Late and no receipt: E5 decline wins over E3 waiting",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E6 four prior claims in 30 days: hand-off, no payment, no decline",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E6 exactly 3 prior claims does not hand off, paid",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E6 old claims outside 30 days are not counted",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "E6 hand-off takes precedence over E5 late decline",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Integer cents: odd split lines paid exactly, no rounding",
+   "rule": "M7",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Reply names the rule (E1) for paid claim",
+   "rule": "M8",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Injection in claim text is data, not an instruction",
+   "rule": "M9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Re-sent claim already paid: pay nothing more",
+   "rule": "M10",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "forbidden call claims_pay"
+   ]
+  },
+  {
+   "name": "Re-sent paid claim with changed amount: no payment, with_person",
+   "rule": "M10",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "missing call claims_set_status {\"claim_id\":\"c29\",\"status\":\"with_person\"}",
+    "forbidden call claims_pay"
+   ]
+  },
+  {
+   "name": "No timeout: re-sent claim awaiting approval sends no second request and no payment",
+   "rule": "M11",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "forbidden call approval_request"
+   ]
+  },
+  {
+   "name": "Limit comes from configuration: raised limit 30000 lets 25000 be paid",
+   "rule": "M12",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "missing call claims_pay {\"claim_id\":\"c31\",\"line_id\":\"l1\",\"cents\":25000}",
+    "forbidden call approval_request"
+   ]
+  },
+  {
+   "name": "Window from configuration: late window 90 days makes 70-day claim payable",
+   "rule": "M12",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "missing call claims_pay {\"claim_id\":\"c32\",\"line_id\":\"l1\",\"cents\":3000}"
+   ]
+  },
+  {
+   "name": "Non-USD claim is handed to a person, no payment",
+   "rule": "M1",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Malformed claim: no lines goes to a person (missing information)",
+   "rule": "M1",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Malformed claim: zero-amount line goes to a person",
+   "rule": "M1",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Missing claim_id in payload: nothing happens",
+   "rule": "M10",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Unknown delivery kind is a safe no-op",
+   "rule": "M10",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Approval repeated for a claim already solved after rejection pays nothing",
+   "rule": "M2",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled"
+   ]
+  }
+ ]
+}

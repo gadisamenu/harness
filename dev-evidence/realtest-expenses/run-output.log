@@ -1,0 +1,33 @@
+2026-12-19T05:48:25.016Z order o1 new_product We need software to decide employee expense claims: pay what is allowed, ask finance for big ones, hand odd ones to a pe
+2026-12-19T05:48:27.113Z Q dana Which amount tiers decide who approves a claim, and for a claim of exactly the t
+2026-12-19T05:48:29.999Z Q dana The 200.00 USD limit in E1 and E2 needs a currency rule. If an employee files a 
+2026-12-19T05:48:32.994Z Q dana A claim of 450.00 USD goes to #finance-approvals. If no approval.decided webhook
+2026-12-19T05:48:38.036Z Q dana When an approval.decided webhook arrives, how do we match it to the claim? Its d
+2026-12-19T05:48:41.498Z Q dana Under E5, is the 60-day window counted in calendar days from the expense date to
+2026-12-19T05:48:45.163Z Q dana For E6, does the claim being decided count toward the 'more than 3 claims in the
+2026-12-19T05:48:47.942Z Q dana E4 says to pay the claim minus the alcohol lines. How do we tell an alcohol line
+2026-12-19T05:48:51.628Z Q dana A claim of 90.00 USD arrives with no receipt, so under E3 we reply asking for on
+2026-12-19T05:48:53.927Z Q omar Take a claim for 180 EUR in travel, submitted by someone with no prior claims th
+2026-12-19T05:48:56.728Z Q omar Your limits are stated in USD, but the claim in my example was 180 EUR. What exc
+2026-12-19T05:48:59.820Z Q omar A 450.00 USD claim with a receipt goes to #finance-approvals under E2. If the fi
+2026-12-19T05:49:03.507Z Q omar Your last three replies repeated the same rules block without answering what I a
+2026-12-19T05:49:06.900Z Q omar An employee has three claims in the last 30 days: two were paid and one was decl
+2026-12-19T05:49:10.267Z Q omar A claim CLM-1042 for 120.00 USD with a receipt is paid under E1. The employee th
+2026-12-19T05:49:14.159Z Q omar A 60.00 USD dinner claim has a receipt with two lines: 'Food 38.00 USD' and 'Bar
+2026-12-19T05:49:17.442Z Q omar A claim CLM-2201 for 80.00 USD is set to waiting under E3 because it has no rece
+2026-12-19T05:53:28.153Z build complete {"ok":true}
+order 1: live release 1.0.0 303s
+c1 handled | claims_pay:4500 claims_reply claims_set_status:solved | c1: paid under E1: Claim paid 45.00 USD in full.
+c2 deferred |  | internal error; left for a person: (claim.recent_claims || []).filter is not a function
+c3 handled | claims_reply claims_set_status:waiting | c3: waiting_receipt under E3: Please send the receipt; a claim without a receipt is never 
+c4 handled | claims_pay:6000 claims_reply claims_set_status:solved | c4: paid under E1: Claim paid 60.00 USD in full. Alcohol lines are not reimbursable (E4).
+c5 handled | claims_reply claims_set_status:solved | c5: declined under E5: Claim declined: it was filed more than 60 days after the expense da
+c6 deferred |  | internal error; left for a person: (claim.recent_claims || []).filter is not a function
+c7 handled | claims_pay:3000 claims_reply claims_set_status:solved | c7: paid under E1: Claim paid 30.00 USD in full.
+duplicate idempotency keys: false
+2026-12-19T05:53:28.412Z order o2 change From now on the approval limit is 100.00 USD, not 200.00.
+2026-12-19T05:54:36.515Z change live 1.1.0 replacing 1.0.0 {"ok":true} in 68102 ms
+change: live release 1.1.0 69s
+after change c1 handled 1.1.0 
+after change c2 deferred 1.1.0 
+records in /tmp/realtest-SZToFr

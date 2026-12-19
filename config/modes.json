@@ -1,0 +1,238 @@
+{
+  "_note": "Modes. Switch with HARNESS_MODE, `node scripts/mode.js <name>` or POST /mode. A mode names the agent(s) for each stage. builders/examiners with several agents run in parallel (a panel): the best-passing candidate wins, checks are the union. change_mode, if set, is used for change orders (speed matters there).",
+  "default": "auto",
+  "modes": {
+    "standard": {
+      "interviewer": [
+        "haiku"
+      ],
+      "mold": [
+        "sonnet"
+      ],
+      "builders": [
+        "sonnet"
+      ],
+      "examiners": [
+        "opus"
+      ],
+      "fixer": "sonnet",
+      "change": "sonnet",
+      "gate_rounds": 4,
+      "change_rounds": 2,
+      "max_questions": 12,
+      "fixer_ladder": [
+        "sonnet",
+        "opus"
+      ]
+    },
+    "solo": {
+      "interviewer": [
+        "haiku"
+      ],
+      "mold": [
+        "sonnet"
+      ],
+      "builders": [
+        "sonnet"
+      ],
+      "examiners": [
+        "sonnet"
+      ],
+      "fixer": "sonnet",
+      "change": "sonnet",
+      "gate_rounds": 2,
+      "change_rounds": 1,
+      "max_questions": 8,
+      "fixer_ladder": [
+        "sonnet"
+      ]
+    },
+    "panel": {
+      "interviewer": [
+        "sonnet"
+      ],
+      "mold": [
+        "opus"
+      ],
+      "builders": [
+        "sonnet",
+        "opus"
+      ],
+      "examiners": [
+        "opus",
+        "sonnet"
+      ],
+      "fixer": "opus",
+      "change": "sonnet",
+      "gate_rounds": 4,
+      "change_rounds": 2,
+      "max_questions": 14,
+      "change_mode": "standard",
+      "fixer_ladder": [
+        "opus"
+      ]
+    },
+    "test": {
+      "interviewer": [
+        "mock"
+      ],
+      "mold": [
+        "mock"
+      ],
+      "builders": [
+        "mock"
+      ],
+      "examiners": [
+        "mock"
+      ],
+      "fixer": "mock",
+      "change": "mock",
+      "gate_rounds": 2,
+      "change_rounds": 2,
+      "max_questions": 5,
+      "fixer_ladder": [
+        "mock"
+      ]
+    },
+    "test-panel": {
+      "interviewer": [
+        "mock"
+      ],
+      "mold": [
+        "mock"
+      ],
+      "builders": [
+        "mock-bad",
+        "mock"
+      ],
+      "examiners": [
+        "mock",
+        "mock"
+      ],
+      "fixer": "mock",
+      "change": "mock",
+      "gate_rounds": 2,
+      "change_rounds": 2,
+      "max_questions": 5,
+      "fixer_ladder": [
+        "mock"
+      ]
+    },
+    "auto": {
+      "_note": "Cost-aware: interview/mold as standard; after the mold exists, the mode for building is chosen by rule count (auto_rules: [max rules, mode]). Fix rounds escalate along fixer_ladder (cheap first, stronger only when the gate still fails).",
+      "interviewer": [
+        "haiku"
+      ],
+      "mold": [
+        "sonnet"
+      ],
+      "builders": [
+        "sonnet"
+      ],
+      "examiners": [
+        "opus"
+      ],
+      "fixer": "sonnet",
+      "fixer_ladder": [
+        "sonnet",
+        "opus"
+      ],
+      "change": "sonnet",
+      "gate_rounds": 4,
+      "change_rounds": 2,
+      "max_questions": 12,
+      "auto_rules": [
+        [
+          6,
+          "solo"
+        ],
+        [
+          14,
+          "standard"
+        ],
+        [
+          999,
+          "panel"
+        ]
+      ],
+      "change_mode": "standard"
+    },
+    "test-auto": {
+      "interviewer": [
+        "mock"
+      ],
+      "mold": [
+        "mock"
+      ],
+      "builders": [
+        "mock"
+      ],
+      "examiners": [
+        "mock"
+      ],
+      "fixer": "mock",
+      "fixer_ladder": [
+        "mock"
+      ],
+      "change": "mock",
+      "gate_rounds": 3,
+      "change_rounds": 3,
+      "max_questions": 5,
+      "auto_rules": [
+        [
+          1,
+          "test"
+        ],
+        [
+          999,
+          "test-panel"
+        ]
+      ]
+    },
+    "test-escalate": {
+      "interviewer": [
+        "mock"
+      ],
+      "mold": [
+        "mock"
+      ],
+      "builders": [
+        "mock-bad"
+      ],
+      "examiners": [
+        "mock"
+      ],
+      "fixer": "mock-bad",
+      "fixer_ladder": [
+        "mock-bad",
+        "mock"
+      ],
+      "change": "mock",
+      "gate_rounds": 3,
+      "change_rounds": 3,
+      "max_questions": 5
+    },
+    "test-fallback": {
+      "interviewer": [
+        "mock-flaky"
+      ],
+      "mold": [
+        "mock"
+      ],
+      "builders": [
+        "mock"
+      ],
+      "examiners": [
+        "mock-flaky"
+      ],
+      "fixer": "mock",
+      "change": "mock",
+      "gate_rounds": 2,
+      "change_rounds": 2,
+      "max_questions": 5,
+      "fixer_ladder": [
+        "mock"
+      ]
+    }
+  }
+}

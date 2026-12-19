@@ -1,11 +1,11 @@
 // Minimal MCP Streamable-HTTP client (JSON-RPC over fetch; handles JSON or SSE replies).
 export class McpClient {
-  constructor(url, token) { this.url = url; this.token = token; this.sid = null; this.id = 1; this.ready = null; }
+  constructor(url, token, timeoutMs = 30000) { this.url = url; this.token = token; this.timeoutMs = timeoutMs; this.sid = null; this.id = 1; this.ready = null; }
   async _post(body) {
     const h = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
     if (this.token) h.authorization = `Bearer ${this.token}`;
     if (this.sid) h['mcp-session-id'] = this.sid;
-    const r = await fetch(this.url, { method: 'POST', headers: h, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) });
+    const r = await fetch(this.url, { method: 'POST', headers: h, body: JSON.stringify(body), signal: AbortSignal.timeout(this.timeoutMs) });
     const sid = r.headers.get('mcp-session-id'); if (sid) this.sid = sid;
     const text = await r.text();
     if (!r.ok) throw new Error(`HTTP ${r.status} ${text.slice(0, 300)}`);
