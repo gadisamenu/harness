@@ -30,7 +30,9 @@ export function remember(pid, { mold, samples, convo, version, run, note } = {})
   if (mold) fs.writeFileSync(path.join(d, 'mold.json'), JSON.stringify(mold, null, 1));
   if (fs.existsSync(checks)) fs.copyFileSync(checks, path.join(d, 'checks.json'));
   if (samples && Object.keys(samples).length) fs.writeFileSync(path.join(d, 'samples.json'), JSON.stringify(mergeKept(readJson(path.join(d, 'samples.json')) ?? {}, samples), null, 1));
-  if (convo?.length) fs.writeFileSync(path.join(d, 'transcript.json'), JSON.stringify(convo, null, 1));
+  // The transcript accumulates across runs (newest first, de-duplicated by person+question+answer, capped): a short or failed interview never erases what people said before.
+  if (convo?.length) { const old = readJson(path.join(d, 'transcript.json')) ?? []; const seen = new Set(); const k = e => [e.persona, e.q, e.a].join('\u0000');
+    fs.writeFileSync(path.join(d, 'transcript.json'), JSON.stringify([...convo, ...old].filter(e => !seen.has(k(e)) && seen.add(k(e))).slice(0, 120), null, 1)); }
   const meta = readJson(path.join(d, 'meta.json')) ?? { history: [] };
   meta.product = pid; meta.version = version ?? meta.version; meta.run = run ?? meta.run; meta.updated = new Date().toISOString();
   meta.history.push({ at: meta.updated, version: meta.version, run: meta.run, note: note ?? 'snapshot', handlers: !!handlers });

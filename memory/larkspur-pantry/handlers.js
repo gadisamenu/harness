@@ -1,12 +1,13 @@
 const RULES = {
   tz: 'Europe/Dublin',
-  cutoffs: { 2: { lead: 2, hour: 18 }, 4: { lead: 2, hour: 12 }, 6: { lead: 2, hour: 18 } },
+  cutoffs: { 2: { lead: 2, hour: 18 }, 4: { lead: 2, hour: 18 }, 6: { lead: 2, hour: 18 } },
   officePrefix: 'office-',
   officeChannel: '#office-orders',
+  officeApprover: 'Tomás',
   approvalChannel: '#accounts',
   approver: 'Aoife',
-  approverOverCents: 2000,
   signature: 'The Larkspur Pantry team',
+  claimDays: 14,
   reportDay: 1,
   reportHour: 9,
   shiftEndDay: 4,
@@ -49,6 +50,18 @@ const KINDS = [
   ['refund', /refund|money back|compensat|reimburs/]
 ];
 const kindOf = (s) => KINDS.find(([, re]) => re.test(s))?.[0];
+const catOf = (o) => norm([o.kind, o.type, o.category, o.reason, o.issue_type, o.request_type].filter((x) => typeof x === 'string').join(' '));
+const grp = (ty) => (ty === 'missing' || ty === 'spoiled' ? 'complaint' : ty);
+
+function meals(...roots) {
+  const out = [];
+  const walk = (v) => {
+    if (Array.isArray(v)) v.forEach((x) => { if (x && typeof x === 'object' && ('allergens' in x || 'contains' in x) && (x.name || x.id || x.meal_id || x.title)) out.push(x); else walk(x); });
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  roots.forEach(walk);
+  return out;
+}
 
 function localMs(date) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
@@ -131,11 +144,11 @@ async function finish(ctx, t, ticketStatus, text, summary, purpose = 'decision',
   return { status, summary };
 }
 
-const handoff = (ctx, t, why, rules = 'D2') => finish(ctx, t, 'open', 'Thanks for getting in touch. A member of our team will look at this and follow up with you personally.', `Handed ${t} to a person (${why}); no money or order change (rules ${rules}, M8).`, 'handoff', 'deferred');
+const handoff = (ctx, t, why, rules = 'D2') => finish(ctx, t, 'open', 'Thanks for getting in touch. A member of our team will look at this and follow up with you personally.', `Handed ${t} to a person (${why}); no money or order change (rules ${rules}, M8).`, 'handoff');
 
 async function merge(ctx, t, into) {
   await ctx.call('helpdesk_merge', { ticket_id: t, into_ticket_id: into, idempotency_key: keyOf('merge', t, into) });
-  const summary = `Merged duplicate ${t} into ${into} and acted once (rule D14); no reply on merged ticket.`;
+  const summary = `Merged duplicate ${t} into ${into} and acted once (rule M19); no reply on merged ticket.`;
   await ctx.set('decision:' + t, { status: 'handled', summary });
   return { status: 'handled', summary };
 }
@@ -144,10 +157,7 @@ function mismatch(tk, order, tc, oc, text) {
   const str = (...v) => v.find((x) => typeof x === 'string' && x.trim()) || '';
   const we = norm(str(tk.requester_email, tk.from_email, tk.email, tk.requester?.email, tk.from?.email, tk.sender?.email, tk.author?.email, tk.from));
   const he = norm(str(order.customer_email, order.email, order.customer?.email, order.account_email));
-  const wn = norm(str(tk.requester_name, tk.from_name, tk.requester?.name, tk.author?.name, tk.sender?.name, tk.from?.name));
-  const hn = norm(str(order.customer_name, order.customer?.name, order.account_name));
-  const share = wn.split(/\s+/).some((w) => w.length > 1 && hn.split(/\s+/).includes(w));
-  return (tc && oc && tc !== oc) || (we.includes('@') && he && !we.includes(he)) || (wn && hn && !share) || OTHER_HOLDER.test(text);
+  return (tc && oc && tc !== oc) || (we.includes('@') && he && !we.includes(he)) || OTHER_HOLDER.test(text);
 }
 
 async function ticket(ctx, payload, nowDate) {
@@ -165,13 +175,12 @@ async function ticket(ctx, payload, nowDate) {
   const pc = idOf(payload.customer_id);
   const customer = [oc, tc, pc].find((x) => x.startsWith(RULES.officePrefix)) || oc || tc || pc;
   const office = customer.startsWith(RULES.officePrefix);
-  if (mismatch(tk, order, tc, oc, text)) return handoff(ctx, t, 'writer does not match the account holder', 'D7');
-  const cat = norm([tk.kind, tk.type, tk.category, tk.reason, tk.issue_type, tk.request_type].filter((x) => typeof x === 'string').join(' '));
-  const type = kindOf(cat) || kindOf(text);
+  if (!office && mismatch(tk, order, tc, oc, text)) return handoff(ctx, t, 'writer does not match the account holder', 'D7');
+  const type = kindOf(catOf(tk)) || kindOf(text);
   const missing = type === 'missing';
 
-  if (missing || type === 'spoiled') {
-    const boxKey = 'box:' + orderId;
+  if (!office && type && type !== 'illness') {
+    const boxKey = `box:${orderId}:${grp(type)}`;
     const first = await ctx.get(boxKey);
     if (first && first !== t) return merge(ctx, t, first);
     if (!first) {
@@ -182,8 +191,8 @@ async function ticket(ctx, payload, nowDate) {
         if (oid === t || String(oid).localeCompare(t, undefined, { numeric: true }) > 0) continue;
         const ot = un(await ctx.call('helpdesk_get_ticket', { ticket_id: oid }), 'ticket');
         if (find(ot, 'order_id') !== orderId) continue;
-        const ox = norm(textOf(ctx, ot));
-        if (!ot.merged_into && !ot.merged_into_ticket_id && (MISSING.test(ox) || SPOILED.test(ox))) {
+        const oty = kindOf(catOf(ot)) || kindOf(norm(textOf(ctx, ot)));
+        if (!ot.merged_into && !ot.merged_into_ticket_id && oty && grp(oty) === grp(type)) {
           await ctx.set(boxKey, oid);
           return merge(ctx, t, oid);
         }
@@ -205,7 +214,13 @@ async function ticket(ctx, payload, nowDate) {
   const local = localMs(nowDate);
   let week = isoWeek(local);
   if (missing || type === 'spoiled' || type === 'refund' || type === 'credit') {
-    const hay = `${text} ${norm([tk.item, tk.item_name, tk.meal, tk.meal_id, tk.line_id, tk.sku].filter((x) => typeof x === 'string').join(' '))}`;
+    const dAt = order.delivered_at || order.delivery?.delivered_at;
+    if (dAt && Number.isFinite(Date.parse(dAt)) && Math.floor(local / DAY) - Math.floor(localMs(new Date(dAt)) / DAY) > RULES.claimDays) return handoff(ctx, t, 'claim looks outside the claim window', 'D13');
+    if (type === 'spoiled') {
+      const photo = tk.has_photo === true || PHOTO.test(JSON.stringify(tres)) || PHOTO_TEXT.test(text);
+      if (!photo) return finish(ctx, t, 'pending', "We're sorry about that. Under our spoiled-item rule (M18) we need a photo of the item before we can issue store credit. Could you send one?", `Photo requested for ${t}, no money moved, no approval requested (rule M18).`, 'photo');
+    }
+    const hay = `${text} ${norm([tk.item, tk.item_name, tk.meal, tk.meal_id, tk.line_id, tk.sku].filter((x) => typeof x === 'string').join(' '))} ${norm(JSON.stringify(tk))}`;
     const words = (s) => s.split(/[^a-z0-9]+/).filter((w) => w.length > 3);
     const goods = lines.filter((l) => typeof l !== 'object' || l.kind !== 'fee');
     const len = (l) => Math.max(0, ...names(l).filter((n) => n.length > 1 && wordRe(n).test(hay)).map((n) => n.length));
@@ -216,26 +231,20 @@ async function ticket(ctx, payload, nowDate) {
       const sc = goods.map((l) => [Math.max(0, ...names(l).map((n) => words(n).filter((w) => hay.includes(w)).length)), l]).filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0]);
       hit = sc.length && (sc.length === 1 || sc[0][0] > sc[1][0]) ? [sc[0][1]] : [];
     }
+    if (!hit.length && goods.length === 1) hit = goods;
     const unit = (h) => { const c = h.price_cents ?? h.unit_price_cents ?? h.amount_cents; return c != null ? Number(c) : cents(h.price ?? h.unit_price ?? h.amount); };
     const prices = hit.map((h) => (typeof h === 'object' ? unit(h) : NaN));
     if (hit.length !== 1 || prices.some((p) => !Number.isInteger(p) || p <= 0)) return handoff(ctx, t, 'meal price unknown or not an exact line', 'D2');
     const price = prices[0];
     const name = String(hit[0].name || hit[0].item || hit[0].meal || hit[0].title || hit[0].meal_id || hit[0].id);
-    if (missing) {
-      const ds = norm(order.delivery_status || order.delivery?.status || order.status);
-      if (order.delivered === false || /not delivered|undeliver|failed|lost|transit|scheduled|out for/.test(ds)) return handoff(ctx, t, 'missing item with no delivery');
-    }
-    if (type === 'spoiled') {
-      const photo = tk.has_photo === true || PHOTO.test(JSON.stringify(tres)) || PHOTO_TEXT.test(text);
-      if (!photo) return finish(ctx, t, 'pending', `We're sorry about your ${name}. Under our spoiled-item rule (D12) we need a photo of it before we can look at a refund. Could you send one?`, `Photo requested for ${t}, no money moved, no approval requested (rule D12).`, 'photo');
-    }
-    const credit = type === 'credit';
-    rule = type === 'spoiled' ? 'D11, M16' : missing && price > RULES.approverOverCents ? 'D11, M15' : 'D11';
+    const credit = type === 'credit' || type === 'spoiled';
+    rule = type === 'spoiled' ? 'M18, D11' : missing ? 'M17, D11' : 'D11';
     const lead = { missing: `We're so sorry your ${name} was missing.`, spoiled: `We're sorry your ${name} spoiled.`, refund: `Thanks for letting us know about your ${name}.`, credit: `Thanks for letting us know about your ${name}.` }[type];
     steps = [{ tool: credit ? 'payments_issue_credit' : 'payments_refund', args: { order_id: orderId, amount: price, reason: `${type} ${name} (ticket ${t}, rule ${rule})`, idempotency_key: keyOf(orderId, t, credit ? 'credit' : 'refund') } }];
-    okText = `${lead} ${(missing && price > RULES.approverOverCents) || type === 'refund' ? `Following approval under our refund rule (${rule}), we've` : `Under our refund rule (${rule}) we've`} ${credit ? 'credited' : 'refunded'} EUR ${(price / 100).toFixed(2)} ${credit ? 'to your account' : 'to your card'}.`;
+    okText = `${lead} ${type === 'refund' ? `Following approval under our rule (${rule}), we've` : `Under our rule (${rule}) we've`} ${credit ? 'added store credit of' : 'refunded'} EUR ${(price / 100).toFixed(2)} ${credit ? 'to your account' : 'to your card'}.`;
     line = `${credit ? 'credit' : 'refund'} ${price} cents for ${type} ${name} on ${orderId}`;
   } else {
+    await tryCall(ctx, ['kitchen_get_cutoffs'], {});
     const embedded = order.subscription && typeof order.subscription === 'object' ? order.subscription : {};
     let sid0 = order.subscription_id || tk.subscription_id || idOf(order.subscription) || payload.subscription_id;
     let looked = sid0 ? await tryCall(ctx, ['orders_get_subscription'], { subscription_id: sid0 }) : null;
@@ -263,14 +272,22 @@ async function ticket(ctx, payload, nowDate) {
       const mnames = (m) => [mid(m), m.name, m.title].filter((x) => typeof x === 'string').map(norm);
       const current = new Set(lines.flatMap(names));
       const pos = (m) => Math.max(...mnames(m).map((n) => text.lastIndexOf(n)));
-      const cand = [sub.swap_options, sub.available_swaps, sub.alternatives, sub.available_meals, sub.menu, sub.meals, order.swap_options, order.available_meals].filter(Array.isArray).flat();
-      const avail = cand.filter((m) => m && m.available !== false && !mnames(m).some((n) => current.has(n)));
-      let want = avail.filter((m) => pos(m) >= 0).sort((a, b) => pos(b) - pos(a))[0];
+      const out = (m) => m.available === false || m.sold_out === true || m.capped === true || m.in_stock === false || m.remaining === 0;
+      const seen = new Map();
+      [sub.swap_options, sub.available_swaps, sub.alternatives, sub.available_meals, sub.menu, sub.meals, order.swap_options, order.available_meals].filter(Array.isArray).flat().concat(meals(tres, order, sub)).forEach((m) => m && seen.set(mid(m), m));
+      const cand = [...seen.values()].filter((m) => !mnames(m).some((n) => current.has(n)));
+      const avail = cand.filter((m) => !out(m));
+      let want = cand.filter((m) => pos(m) >= 0).sort((a, b) => pos(b) - pos(a))[0];
       const declared = [].concat(sub.allergens || sub.declared_allergens || sub.allergies || order.allergens || order.declared_allergens || []).map(norm);
-      const listed = (m) => [].concat(m.allergens ?? m.contains ?? []);
+      const listed = (m) => [].concat(m.allergens ?? m.contains ?? [], m.may_contain ?? m.traces ?? []);
       const bad = (m) => listed(m).some((a) => declared.includes(norm(a)));
+      if (want && out(want)) {
+        const safe = avail.find((m) => !bad(m) && (!declared.length || (m.allergens ?? m.contains) != null));
+        if (!safe) return handoff(ctx, t, 'swap meal sold out and no safe alternative', 'D14');
+        return finish(ctx, t, 'pending', `Sorry, ${want.name || mid(want)} isn't available for that box (rule D14). We can swap you to ${safe.name || mid(safe)} instead. Just reply to confirm.`, `Swap for ${t} refused, sold out or capped; safe alternative offered (rules D14, M8).`, 'unavailable');
+      }
       if ((want && bad(want)) || (!want && avail.length && avail.every(bad))) {
-        return finish(ctx, t, 'solved', "We're sorry, we can't make that swap because the meal contains an allergen on your subscription (rule M4), so your box stays as it is.", `Swap refused for ${t}: declared allergen (rules M4, M8).`, 'refuse', 'rejected');
+        return finish(ctx, t, 'solved', "We're sorry, we can't make that swap because the meal contains an allergen on your subscription (rule M4), so your box stays as it is.", `Swap refused for ${t}: declared allergen (rules M4, M8).`, 'refuse');
       }
       if (!want) {
         const asked = norm((raw.match(/(?:swap|switch|change|replace)\b[^.\n]*?\b(?:to|for|with|into)\s+(?:the\s+|a\s+|an\s+)?([a-z][a-z' -]{2,40}?)\s*(?:[.,;!?\n]|$|\bplease\b|\bon\b|\bfor\b)/i) || [])[1] || '').trim();
@@ -320,24 +337,17 @@ async function ticket(ctx, payload, nowDate) {
   }
   const rl = office ? `M14, ${rule}` : rule;
   const sumOk = `Handled ${t}: ${line} (rules ${rl}, M8, M12).`;
-  // Hotfix (run 01a29059, 1.1.0): approval only where the change order and the people put it: office orders (Tomás), missing items over EUR 20 (Aoife, #accounts), and general refund requests. Missing items up to EUR 20 and photo-backed spoiled items are refunded to the card directly.
-  if (office || (missing && a.amount > RULES.approverOverCents) || (a.amount != null && type === 'refund')) {
+  // Hotfix (run 01a29094): Aoife said missing items are refunded to the card and photo-backed spoiled items get store credit; no approval tier below EUR 300. Approval only for office orders (Tomás) and general refund requests.
+  if (office || (a.amount != null && type === 'refund')) {
     const aKey = keyOf('approval', t, steps[0].tool);
-    const aoife = !office && missing && a.amount > RULES.approverOverCents;
     const day = order.delivered_at || order.delivery_date || 'n/a';
-    const reason = `${aoife ? `Approver ${RULES.approver}: ` : ''}ticket ${t}, order_id ${orderId}, customer ${customer}, item ${line}, amount ${a.amount ?? 0} cents, delivery day ${day}`;
+    const reason = `Approver ${office ? RULES.officeApprover : RULES.approver}: ticket ${t}, order_id ${orderId}, customer ${customer}, item ${line}, amount ${a.amount ?? 0} cents, delivery day ${day}`;
     let ref = null;
     try {
       const r = await ctx.call('teamchat_request_approval', {
         channel: office ? RULES.officeChannel : RULES.approvalChannel,
         subject: t,
-        ticket_id: t,
-        order_id: orderId,
-        customer_id: customer,
-        item: line,
         amount: a.amount ?? 0,
-        delivery_day: day,
-        ...(aoife ? { approver: RULES.approver } : {}),
         reason,
         idempotency_key: aKey
       });
@@ -356,7 +366,7 @@ async function ticket(ctx, payload, nowDate) {
 }
 
 export async function webhook(ctx, body) {
-  const inner = [body?.payload, body?.data, body?.event].find((x) => x && typeof x === 'object');
+  const inner = [body?.payload, body?.data, body?.event, body?.body].find((x) => x && typeof x === 'object');
   const b = inner ? { ...body, ...inner, _kind: body._kind || body.kind || body.type } : body || {};
   const type = String(b._kind || b.type || b.kind || b.event || '');
   const unsigned = [b.valid, b.signature_valid, b.verified, b.signed].includes(false) || /^(invalid|bad|forged|tampered|mismatch\w*|bad[-_ ]?sig\w*)$/i.test(String(b.signature ?? '').trim());
@@ -399,7 +409,7 @@ export async function webhook(ctx, body) {
         const x = await ctx.get('pending:' + p.t);
         if (x) { all.push(p.t); if (!x.done) open.push(p.t); }
       }
-      t = open.length === 1 ? open[0] : all.length === 1 ? all[0] : undefined;
+      t = open.at(-1) ?? all.at(-1);
     }
   }
   const pend = t && (await ctx.get('pending:' + t));
@@ -442,7 +452,7 @@ async function report(ctx, payload, nowDate) {
     idempotency_key: keyOf('packing-report', week)
   });
   await ctx.set(key, true);
-  return { status: 'handled', summary: `Packing report filed for week ${week} with ${changes.length} changes and ${undecided.length} undecided requests (rules M3, M12).` };
+  return { status: 'handled', summary: `Packing report filed for week ${week} with ${changes.length} changes and ${undecided.length} undecided requests (rules M3, D9, M12).` };
 }
 
 async function changeOrder(ctx, payload, id) {

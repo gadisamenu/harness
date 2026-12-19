@@ -69,10 +69,31 @@
    "run": "01a29059-1029-739c-9308-e3be4c618cf3",
    "note": "hotfix 1.1.0: approval only office / missing > EUR 20 / general refund",
    "handlers": true
+  },
+  {
+   "at": "2026-12-19T23:23:51.337Z",
+   "version": "1.0.0",
+   "run": "01a29094-9c4d-716e-83a0-9bd85e016ecd",
+   "note": "release 1.0.0 gate failed-open 32/46",
+   "handlers": true
+  },
+  {
+   "at": "2026-12-19T23:24:18.067Z",
+   "version": "1.0.0",
+   "run": "01a29094-9c4d-716e-83a0-9bd85e016ecd",
+   "note": "hotfix 1.0.0: Aoife refund rules (no approval below EUR 300)",
+   "handlers": true
+  },
+  {
+   "at": "2026-12-19T23:24:29.692Z",
+   "version": "1.0.0",
+   "run": "01a29094-9c4d-716e-83a0-9bd85e016ecd",
+   "note": "live samples helpdesk_get_ticket,orders_get,payments_get",
+   "handlers": true
   }
  ],
  "product": "larkspur-pantry",
- "version": "1.1.0",
- "run": "01a29059-1029-739c-9308-e3be4c618cf3",
- "updated": "2026-12-19T22:37:18.981Z"
+ "version": "1.0.0",
+ "run": "01a29094-9c4d-716e-83a0-9bd85e016ecd",
+ "updated": "2026-12-19T23:24:29.692Z"
 }
