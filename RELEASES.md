@@ -6,3 +6,5 @@ Generated from releases.jsonl by the harness. One row per release.
 |---|---|---|---|---|---|---|---|
 | larkspur-pantry | 1.0.0 | d7f8277f73f7ebb9a120165005e9604d8c7814d3 | 2026-12-19T16:07:30.228Z | 01a28efe-2604-709a-bdab-96a5e1d42bdd | #1 | failed-open 27/35 (rounds 4) | false |
 | larkspur-pantry | 1.1.0 | 246cbbdc19b15f9b9b31b78fa5fe61dd5dd67d89 | 2026-12-19T16:31:04.926Z | 01a28efe-2604-709a-bdab-96a5e1d42bdd | #2 | failed-open 38/61 (rounds 2) | false |
+| larkspur-pantry | 1.0.0 | a50ff24f49e228cc3d8166e6890a7a6133377d04 | 2026-12-19T18:43:58.817Z | 01a28f8b-7b28-76e9-a44d-120a8d993bb5 | #1 | failed-open 31/42 (rounds 2) | false |
+| larkspur-pantry | 1.1.0 | dd25b42757ed648b485d0c2c00c345d81496d6bd | 2026-12-19T19:11:38.171Z | 01a28f8b-7b28-76e9-a44d-120a8d993bb5 | #2 | failed-open 44/57 (rounds 2) | false |
