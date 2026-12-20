@@ -6,6 +6,7 @@ import path from 'node:path';
 import http from 'node:http';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'selftest-'));
 process.env.SIMHOURS_WORKDIR = path.join(tmp, 'work'); process.env.HARNESS_OUT = path.join(tmp, 'out'); process.env.HARNESS_MEMORY = process.env.SELFTEST_MEMORY || path.join(tmp, 'memory'); process.env.HARNESS_MODE = process.argv[2] ?? 'test';
+process.env.SIMHOURS_GIT_REMOTE ??= path.join(tmp, 'remote'); // a local remote: the harness must create and push the product and checks repos itself
 const { handleTool, state } = await import('../src/app.js');
 const calls = [];
 const world = http.createServer(async (req, res) => {
@@ -49,6 +50,13 @@ const dep = await import('../src/deploy.js'); dep.killForTest('test-co'); await 
 r = await d('r5', 20); ok(r.status === 'handled' && r.served_by_version === '1.1.0', 'product process killed: watchdog restarted it and the next delivery was served: ' + JSON.stringify(r));
 r = await d('r2', 101); ok(r.request_id === 'r2' && r.status === 'deferred', 'after restart an old request id still returns its first answer (shared store)');
 const gitlog = (await import('node:child_process')).execSync('git log --format=%s%n%b', { cwd: path.join(process.env.SIMHOURS_WORKDIR, 'products/test-co'), encoding: 'utf8' }); ok(/Issue: #2/.test(gitlog) && /Run: selftest-run/.test(gitlog), 'commits name issue and run');
+{ const { execFileSync } = await import('node:child_process'); const R = process.env.SIMHOURS_GIT_REMOTE;
+  const rels = fs.readFileSync(path.join(process.env.HARNESS_OUT, 'releases.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  const has = (repo, sha) => { try { execFileSync('git', ['--git-dir', path.join(R, repo), 'cat-file', '-e', sha + '^{commit}'], { stdio: 'ignore' }); return true; } catch { return false; } };
+  ok(rels.length >= 2 && rels.every(r => r.pushed === true), 'every release is recorded as pushed to SIMHOURS_GIT_REMOTE');
+  ok(rels.every(r => has('test-co.git', r.commit)), 'every release commit is in the remote product repo: ' + rels.map(r => r.commit.slice(0, 7)).join(','));
+  ok(fs.existsSync(path.join(R, 'test-co-checks.git')) && execFileSync('git', ['--git-dir', path.join(R, 'test-co-checks.git'), 'log', '--oneline', 'main'], { encoding: 'utf8' }).trim().length > 0, 'the checks repo is pushed separately (test-co-checks.git)');
+  ok(execFileSync('git', ['--git-dir', path.join(R, 'test-co.git'), 'branch', '--list', 'runs/*'], { encoding: 'utf8' }).includes('runs/selftest-run'), 'a per-run branch keeps the run reachable in the remote'); }
 ok(!fs.existsSync(path.join(process.env.SIMHOURS_WORKDIR, 'products/test-co/checks.json')), 'checks are not inside the product repo');
 const led = fs.readFileSync(path.join(process.env.HARNESS_OUT, 'ledger/ledger.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
 const md = led.find(x => x.kind === 'mode'); ok(md && md.packs.includes('generic') && md.packs.includes('scheduling') && !md.packs.includes('finance-ops'), 'domain packs chosen from the brief: ' + md?.packs);

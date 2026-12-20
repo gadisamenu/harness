@@ -20,7 +20,7 @@ PORT=8080 node src/server.js          # or the container: npm run image && docke
 - Config is re-read on every use from `$HARNESS_CONFIG` (default `/app/config`). To change modes, agents, prices or domain packs without rebuilding, run `docker run -v $PWD/config:/app/config ...`. Mode switches also work live with `POST /mode`.
 - Mount `$SIMHOURS_WORKDIR` as a volume (`-v harness-work:/app/work`) so product repos and process state survive a container restart.
 
-Environment: `SIMHOURS_MODEL_ANTHROPIC_BASE_URL`, `SIMHOURS_MODEL_API_KEY`, `SIMHOURS_BUDGET_USD` (model access and spend cap), `SIMHOURS_GIT_REMOTE` (product repos are pushed to `<remote>/<product>.git`, branch main plus tags), `SIMHOURS_WORKDIR` (product repos, checks repos, process state; default ./work), `HARNESS_OUT` (where ledger/, conversations/, deliveries/, RELEASES.md are written; default repo root).
+Environment: `SIMHOURS_MODEL_ANTHROPIC_BASE_URL`, `SIMHOURS_MODEL_API_KEY`, `SIMHOURS_BUDGET_USD` (model access and spend cap), `SIMHOURS_GIT_REMOTE` (on every release the harness pushes the product repo to `<remote>/<product>.git` and its checks repo to `<remote>/<product>-checks.git`: `main` plus tags, and a never-forced `runs/<run>` branch with `runs/<run>/v<version>` tags so earlier runs' release commits stay reachable; the remote may be a URL or scp-style base, a local folder (a bare repo is created), a template with `{repo}`, or one `.git` URL; pushes are recorded in the ledger as `push` / `push_failed`, with any credentials in the URL masked), `SIMHOURS_WORKDIR` (product repos, checks repos, process state; default ./work), `HARNESS_OUT` (where ledger/, conversations/, deliveries/, RELEASES.md are written; default repo root).
 
 ## Agents, modes, domains
 

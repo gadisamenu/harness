@@ -24,7 +24,7 @@ Each claim names the file that backs it. A claim marked PENDING has code but no 
 ## Known gaps
 
 1. **The container image has not been built or run.** Docker on the dev machine denied access to its daemon. The https wire shape Sim Hours uses is not in the material I had; `src/server.js` accepts several plausible shapes and is unverified against the real caller.
-2. **Pushing to SIMHOURS_GIT_REMOTE is unverified.** The URL layout `<remote>/<product>.git` is a guess.
+2. **Pushing to SIMHOURS_GIT_REMOTE is tested only against a local remote** (`npm test`: every release commit is in `<remote>/<product>.git`, the checks are in `<remote>/<product>-checks.git`, and each run has a `runs/<run>` branch). It has not been run against a hosted git server, and the layout under the remote is our reading of the brief. The live dev runs had no remote set, so their RELEASES.md rows say `pushed: false` and their product repos exist only on the dev machine.
 3. **The gate can fail open.** If checks still fail after the allowed fix rounds, the release goes live marked `failed-open` (the first release must serve something). That means a release can ship with known failing checks.
 4. **Checks are model-written and can be wrong.** In development runs a share of failures were bad checks (for example expecting handler-level duplicate handling that the runtime already provides). Fixtures guess tool response shapes where no sample exists, so a correct handler can fail a check and a wrong one can pass.
 5. **Builder isolation is partial.** The builder sees failing rule ids and one-line reasons, which leaks some of what the checks expect. Examiner and builder are different model tiers of the same family, not independent vendors.

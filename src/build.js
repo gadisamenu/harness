@@ -148,13 +148,45 @@ ${toolSigs(tools)}\n\nSample tool responses: ${JSON.stringify(samples).slice(0, 
   git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', `${changeText ? 'change' : 'feat'}: ${pid} ${version}\n\nIssue: #${issue}\nRun: ${run}\nMode: ${M.name} (builder ${winner})\nGate: ${gate.verdict} ${gate.passed}/${gate.total}`);
   git(dir, 'tag', '-f', 'v' + version);
   const commit = git(dir, 'rev-parse', 'HEAD').trim();
-  const pushed = push(dir, pid);
+  const pushed = push(dir, pid, run);
   ledger({ kind: 'stage_total', stage, product: pid, run, issue, version, mode: M.name, ms: Date.now() - t0 });
   return { ok: true, version, commit, gate, rounds: rounds + 1, pushed, dir };
 }
 
-function push(dir, pid) {
+/** Where a repo goes under SIMHOURS_GIT_REMOTE: a base (URL, scp-style host:path or local folder) gets `<base>/<name>.git`;
+ * a remote containing `{repo}` gets that substituted; a remote ending in `.git` is used as is (single-product setups). */
+export function remoteUrl(remote, name) {
+  const r = String(remote).trim();
+  if (r.includes('{repo}')) return r.replaceAll('{repo}', name);
+  if (/\.git\/?$/.test(r)) { const one = r.replace(/\/$/, ''); return name.endsWith('-checks') ? one.replace(/\.git$/, '-checks.git') : one; }
+  return r.replace(/\/+$/, '') + '/' + name + '.git';
+}
+const isLocal = u => /^(\/|\.{1,2}\/|file:\/\/)/.test(u);
+const shown = u => u.replace(/\/\/[^/@]*@/, '//***@'); // never log credentials embedded in a remote URL
+
+/** Push a repo to the remote: main (force, the newest run wins), a per-run branch and per-run tags (never forced, so an earlier
+ * run's release commits stay reachable in the remote after a later run starts a fresh history). A missing local bare repo is created. */
+function pushRepo(dir, url, run) {
+  if (isLocal(url)) { const p = url.replace(/^file:\/\//, ''); if (!fs.existsSync(p)) { fs.mkdirSync(p, { recursive: true }); execFileSync('git', ['init', '-q', '--bare', '-b', 'main', p]); } }
+  try { git(dir, 'remote', 'remove', 'origin'); } catch {}
+  git(dir, 'remote', 'add', 'origin', url);
+  const tag = String(run ?? 'run').replace(/[^\w.-]+/g, '-').slice(0, 60);
+  const tags = git(dir, 'tag', '--list').split('\n').filter(Boolean);
+  git(dir, 'push', '-q', '-f', 'origin', 'HEAD:refs/heads/main', ...tags.map(t => `+refs/tags/${t}:refs/tags/${t}`));
+  try { git(dir, 'push', '-q', 'origin', `HEAD:refs/heads/runs/${tag}`, ...tags.map(t => `refs/tags/${t}:refs/tags/runs/${tag}/${t}`)); } catch { /* the per-run refs already hold this run's earlier push */ }
+  const head = git(dir, 'rev-parse', 'HEAD').trim();
+  if (!git(dir, 'ls-remote', 'origin', 'refs/heads/main').startsWith(head)) throw new Error('remote main is not at ' + head);
+}
+
+/** Push the product repo and its checks repo (separate, so the builder never sees the checks) to SIMHOURS_GIT_REMOTE. */
+function push(dir, pid, run) {
   const remote = process.env.SIMHOURS_GIT_REMOTE; if (!remote) return false;
-  try { const url = remote.replace(/\/$/, '') + '/' + pid + '.git'; try { git(dir, 'remote', 'remove', 'origin'); } catch {} git(dir, 'remote', 'add', 'origin', url); git(dir, 'push', '-q', '-f', 'origin', 'main', '--tags'); return true; }
-  catch (e) { ledger({ kind: 'push_failed', product: pid, error: String(e.message).slice(0, 300) }); return false; }
+  let ok = true;
+  for (const [d, name] of [[dir, pid], [checksDir(pid), pid + '-checks']]) {
+    if (!fs.existsSync(path.join(d, '.git'))) continue;
+    const url = remoteUrl(remote, name);
+    try { pushRepo(d, url, run); ledger({ kind: 'push', product: pid, repo: name, remote: shown(url), head: git(d, 'rev-parse', 'HEAD').trim() }); }
+    catch (e) { ok = false; ledger({ kind: 'push_failed', product: pid, repo: name, remote: shown(url), error: shown(String(e.message)).slice(0, 300) }); }
+  }
+  return ok;
 }
