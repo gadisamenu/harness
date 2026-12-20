@@ -36,13 +36,13 @@
  "rules": [
   {
    "id": "M13",
-   "text": "Packing cutoffs are in Irish local time: Tuesday boxes close Sunday 18:00, Thursday boxes close Tuesday 18:00, Saturday boxes close Thursday 18:00. A skip, pause, swap or address change received before the cutoff applies to that delivery. One received after the cutoff applies to the following week's box and the customer is told so.",
+   "text": "Packing cutoffs are in Irish local time: Tuesday boxes close Sunday 18:00, Thursday boxes close Tuesday 12:00, Saturday boxes close Thursday 18:00. A skip, pause, swap or address change received before the cutoff applies to that delivery. One received after the cutoff applies to the following week's box and the customer is told so.",
    "source": [
     13
    ],
    "quote": "Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week.",
    "default": false,
-   "reason": "Declan stated the cutoffs. This corrects the earlier mold's Thursday cutoff (Tuesday 12:00), which came from a change order that has not arrived in this transcript. The transcript wins. If a change order moves a cutoff later, M13 is replaced for requests handled after it is live (D8)."
+   "reason": "Declan stated the cutoffs. A later change order moved the Thursday box cutoff from Tuesday 18:00 to Tuesday 12:00. It applies to requests handled after it is live (D8). The Sunday and Thursday cutoffs are unchanged."
   },
   {
    "id": "M2",
@@ -76,33 +76,33 @@
   },
   {
    "id": "M14",
-   "text": "Office customers (customer id starts with 'office-') belong to Tomás. Any refund or change on an office order needs his approval in #office-orders first. Request it with teamchat_request_approval, make no change and move no money until a valid approval.decided arrives, and set the ticket pending meanwhile.",
+   "text": "Office customers (customer id starts with 'office-') belong to Tomás. Any refund or change on an office order needs his approval in #office-orders first, whatever the amount (the €20 threshold in D11 does not apply to office orders). Request it with teamchat_request_approval, make no change and move no money until a valid approval.decided arrives, and set the ticket pending meanwhile.",
    "source": [
     34
    ],
    "quote": "any refund or change on an office order needs my approval in #office-orders first.",
    "default": false,
-   "reason": "Tomás stated it. He did not answer the questions on thresholds, approval wording, timeout, duplicate or reversed approvals, pause length or reconciliation fields (open_questions)."
+   "reason": "Tomás stated it. He did not answer the questions on thresholds, approval wording, timeout, duplicate or reversed approvals, pause length or reconciliation fields (open_questions). The change order covers Aoife's #accounts approvals only and does not alter this rule."
   },
   {
    "id": "M17",
-   "text": "A missing-item claim is refunded to the original card with payments_refund at the meal's price, as an integer in euro cents. It is never above the remaining amount, and it is paid only after approval (D11).",
+   "text": "A missing-item claim is refunded to the original card with payments_refund at the meal's price, as an integer in euro cents. It is never above the remaining amount. A refund of 2000 cents (€20) or less is paid without approval. A refund over 2000 cents is paid only after approval from Aoife in #accounts (D11).",
    "source": [
     25
    ],
    "quote": "Missing items are refunded to the card at the meal's price.",
    "default": false,
-   "reason": "Aoife stated it. She did not say whether discounts, VAT or the delivery fee are included, so D2 applies."
+   "reason": "Aoife stated the refund. She did not say whether discounts, VAT or the delivery fee are included, so D2 applies. A change order added the €20 approval threshold (previously every refund needed approval)."
   },
   {
    "id": "M18",
-   "text": "A spoiled-item claim with a photo gets store credit for the meal's price through payments_issue_credit, never cash. A spoiled-item claim without a photo gets a reply asking for a photo: move no money and request no approval.",
+   "text": "A spoiled-item claim with a photo is refunded to the original card for the meal's price through payments_refund, as an integer in euro cents and never above the remaining amount. It is paid only after approval (D11). No store credit is issued for spoiled items. A spoiled-item claim without a photo gets a reply asking for a photo: move no money and request no approval.",
    "source": [
     25
    ],
    "quote": "Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
    "default": false,
-   "reason": "Aoife stated it. This replaces the earlier default D12 and the earlier M16, which came from a change order that has not arrived in this transcript."
+   "reason": "A change order replaced store credit with a card refund for spoiled items with a photo. The photo requirement and the no-photo handling are unchanged. The change order set an approval threshold only for missing items, so spoiled-item refunds stay approval-gated under D11 until the client says otherwise."
   },
   {
    "id": "M19",
@@ -156,7 +156,7 @@
   },
   {
    "id": "D2",
-   "text": "Refund and credit amounts are integers in euro cents, taken from the order's line item for the meal. The delivery fee is not refunded. If the price is unknown or is not an exact line, hand off and move no money. A discount code, VAT split and rounding rule were not answered.",
+   "text": "Refund amounts are integers in euro cents, taken from the order's line item for the meal. The delivery fee is not refunded. If the price is unknown or is not an exact line, hand off and move no money. A discount code, VAT split and rounding rule were not answered. The €20 threshold in D11 is compared against this refund amount in cents.",
    "reason": "Aoife said 'the meal's price' but did not define it. returns-desk.md says to use the smallest unit.",
    "default": true
   },
@@ -204,8 +204,8 @@
   },
   {
    "id": "D11",
-   "text": "No refund or credit is paid without an approval.decided approval, because no refund limit or tier was given. A missing-item refund (M17) or spoiled-item credit with a photo (M18) goes to a person through teamchat_request_approval in #accounts (Aoife), the ticket is set pending, and the money moves only after approval and never above the remaining amount.",
-   "reason": "Roisín, Declan and Aoife did not give a threshold. finance-ops.md says never pay before approval. payments_issue_credit also needs review.",
+   "text": "Approval for refunds: a missing-item refund (M17) of 2000 cents (€20) or less is paid with payments_refund without approval. A missing-item refund over 2000 cents goes to Aoife through teamchat_request_approval in #accounts, the ticket is set pending, and the money moves only after a valid approval.decided and never above the remaining amount. A spoiled-item refund with a photo (M18) always goes to #accounts for approval first, because no threshold was given for it. Office orders always need Tomás in #office-orders (M14).",
+   "reason": "The client's change order set a €20 approval threshold for missing items, replacing the earlier rule that every refund or credit needed approval. It gave no threshold for spoiled items, so approval is kept for them. finance-ops.md says never pay before a required approval.",
    "default": true
   },
   {
@@ -229,13 +229,14 @@
  ],
  "numbers": {
   "cutoff_tuesday_box": "Sunday 18:00 Europe/Dublin",
-  "cutoff_thursday_box": "Tuesday 18:00 Europe/Dublin",
+  "cutoff_thursday_box": "Tuesday 12:00 Europe/Dublin",
   "cutoff_saturday_box": "Thursday 18:00 Europe/Dublin",
   "delivery_days_per_week": 3,
   "stale_policy_page_hours": "48 (out of date, do not use)",
   "packing_report_due": "Monday 09:00 Europe/Dublin",
   "office_customer_prefix": "office-",
-  "refund_approval_threshold_cents": "none given (all refunds and credits need approval, D11)",
+  "missing_item_approval_threshold_cents": "2000 (refunds over this need approval from Aoife in #accounts; 2000 or less is paid without approval)",
+  "refund_approval_threshold_cents": "Missing items: over 2000. Spoiled items with a photo: no threshold given, all need approval (D11). Office orders: all need Tomás (M14).",
   "retry_count": "unknown",
   "retry_interval_minutes": "unknown"
  },
@@ -249,8 +250,8 @@
   "A second settlement for the same order, flagged in team chat (D5)"
  ],
  "approvals": {
-  "channel": "#office-orders (Tomás) for office- customers; #accounts (Aoife) for all other refunds and credits",
-  "threshold": "No euro threshold was given. Every refund or credit needs an approval.decided before money moves (D11). Every refund or change on an office order needs Tomás first (M14).",
+  "channel": "#office-orders (Tomás) for office- customers; #accounts (Aoife) for all other refunds that need approval",
+  "threshold": "Missing-item refunds over 2000 cents (€20) need an approval.decided before money moves; 2000 cents or less is paid without approval (D11). Spoiled-item refunds with a photo need approval (no threshold given). Every refund or change on an office order needs Tomás first (M14).",
   "on_reject": "Do not carry it out. Reply briefly and warmly that it could not be done, and set the ticket solved or closed (D6).",
   "on_timeout": "No timeout action. The ticket stays pending with no change and no money moved (D6). The timeout was not given."
  },
@@ -260,8 +261,8 @@
   "helpdesk_set_status: key = ticket + 'status' + status",
   "subscription_skip, subscription_pause, subscription_cancel, subscription_swap: key = ticket + action + subscription + week or meal; the tools need review",
   "orders_update_address: key = ticket + 'address' + order",
-  "payments_refund: key = ticket + 'refund' + order + item; retried only with the same key; paid only after a valid approval.decided",
-  "payments_issue_credit: key = ticket + 'credit' + order + item; paid only after a valid approval.decided",
+  "payments_refund: key = ticket + 'refund' + order + item; used for missing-item and spoiled-item refunds; retried only with the same key; a missing-item refund over 2000 cents, a spoiled-item refund and any office-order refund are paid only after a valid approval.decided",
+  "payments_issue_credit: no longer used for spoiled items (M18); key = ticket + 'credit' + order + item if it is ever needed; paid only after a valid approval.decided",
   "teamchat_request_approval: key = ticket + 'approval' + order + item",
   "teamchat_post: key = ticket + 'post' + purpose",
   "kitchen_file_packing_report: key = week (stable, plus a revision suffix for corrections)",
@@ -270,12 +271,15 @@
  ],
  "change_policy": "A change order that arrives at submit_order changes the rule only for requests handled after the new release is live. Settled requests are not re-decided, and requests already awaiting approval are paid on the amount requested (D8). Rule text and ids that the change order replaces are updated and the rest stay unchanged. The desk ships the change and then calls report_change_live with the new version and commit sha.",
  "open_questions": [
-  "Refund and credit approval tiers (euro thresholds), who approves each tier, and what happens on reject or timeout (answers to [1], [21], [25] and [30] did not give them)",
+  "Approval tiers for spoiled-item refunds and for missing-item refunds above €20 (who approves beyond Aoife), and what happens on reject or timeout (answers to [1], [21], [25] and [30] did not give them)",
+  "Whether a missing-item refund of exactly €20 needs approval (read as no: only amounts over €20 do), and whether the €20 applies per item or to the total refunded on one ticket or order",
+  "Whether spoiled-item card refunds with a photo should also use the €20 threshold or keep needing approval for every amount (kept approval-gated for now)",
+  "The client said no approval was needed below €300 before, but the earlier rules required approval for every refund. Confirm the earlier €300 figure was not a live rule",
   "Latest cutoff for skips, pauses and address changes for a request at 18:05 on Sunday: confirm that the cutoff rule M13 alone governs it",
   "Claim window in days for missing or spoiled items, and whether it counts from the delivery scan or the order's Irish-time date",
   "Whether VAT, discounts or the delivery fee affect the refund amount, and the rounding rule",
   "Retry count and interval for a refund that fails in a payments brownout, and who checks a refund still pending after a day",
-  "Store credit expiry, whether it can be cashed out, and what happens to it on cancellation",
+  "Store credit expiry, whether it can be cashed out, and what happens to it on cancellation (store credit is no longer issued for spoiled items)",
   "Packing report contents, recipient, and treatment of requests still waiting on a decision at 09:00",
   "Whether and how a corrected packing report is sent after the original has gone out",
   "Maximum pause length and number of pauses in a rolling 12 months",
@@ -294,5 +298,56 @@
   "returns-desk",
   "scheduling"
  ],
- "mode": "auto"
+ "mode": "auto",
+ "changes": [
+  {
+   "rule": "M17",
+   "from": "A missing-item claim is refunded to the original card with payments_refund at the meal's price, never above the remaining amount, and paid only after approval (D11).",
+   "to": "Same refund, but a refund of 2000 cents (€20) or less is paid without approval. A refund over 2000 cents needs Aoife's approval in #accounts first.",
+   "effective": "New requests handled after the change is live. Settled requests are not re-decided. Requests already awaiting approval stay pending and are paid on the amount requested (D8).",
+   "reason": "Change order: missing-item refunds over €20 need Aoife's approval in #accounts. The client said no approval was needed below €300 before, but the earlier mold required approval for every refund, so the earlier figure is flagged in open_questions. Office orders still need Tomás (M14)."
+  },
+  {
+   "rule": "D11",
+   "from": "No refund or credit is paid without an approval.decided approval; missing-item refunds and spoiled-item credits go to #accounts.",
+   "to": "Missing-item refunds of 2000 cents or less are paid without approval. Missing-item refunds over 2000 cents and all spoiled-item refunds with a photo go to #accounts for approval. Office orders always go to Tomás (M14).",
+   "effective": "New requests handled after the change is live. Pending approvals are not re-decided (D8).",
+   "reason": "Applies the €20 threshold. The order gave no threshold for spoiled items, so those keep needing approval as the safe reading."
+  },
+  {
+   "rule": "M18",
+   "from": "A spoiled-item claim with a photo gets store credit for the meal's price through payments_issue_credit, never cash.",
+   "to": "A spoiled-item claim with a photo is refunded to the original card for the meal's price through payments_refund, after approval (D11). No store credit for spoiled items. No-photo handling is unchanged.",
+   "effective": "New spoiled-item claims handled after the change is live. Claims already settled are not re-decided. Credit approvals already pending are paid as requested (D8).",
+   "reason": "Change order: spoiled items with a photo are refunded to the card instead of credited."
+  },
+  {
+   "rule": "M13",
+   "from": "Thursday boxes close Tuesday 18:00.",
+   "to": "Thursday boxes close Tuesday 12:00 (Irish local time). The Tuesday-box (Sunday 18:00) and Saturday-box (Thursday 18:00) cutoffs are unchanged.",
+   "effective": "Requests for Thursday's box handled after the change is live. Requests already settled are not re-decided (D8).",
+   "reason": "Change order: Thursday's packing cutoff moves to Tuesday 12:00."
+  },
+  {
+   "rule": "numbers",
+   "from": "cutoff_thursday_box: Tuesday 18:00 Europe/Dublin; refund_approval_threshold_cents: none given (all refunds and credits need approval)",
+   "to": "cutoff_thursday_box: Tuesday 12:00 Europe/Dublin; missing_item_approval_threshold_cents: 2000; refund_approval_threshold_cents: missing items over 2000, spoiled items always, office orders always",
+   "effective": "Same as the rules above.",
+   "reason": "Keeps the numbers consistent with M13, M17, M18 and D11."
+  },
+  {
+   "rule": "approvals",
+   "from": "#accounts (Aoife) for all other refunds and credits; every refund or credit needs approval.",
+   "to": "#accounts (Aoife) for missing-item refunds over €20 and for spoiled-item refunds; refunds of €20 or less for missing items need no approval. Office orders still go to #office-orders (Tomás).",
+   "effective": "New requests handled after the change is live.",
+   "reason": "Matches the change order and the updated D11."
+  },
+  {
+   "rule": "side_effects",
+   "from": "payments_issue_credit used for spoiled items; payments_refund always paid only after approval.",
+   "to": "payments_refund also covers spoiled items; payments_issue_credit is no longer used for spoiled items; payments_refund for a missing item of 2000 cents or less needs no approval.",
+   "effective": "New requests handled after the change is live.",
+   "reason": "Follows from M17, M18 and D11."
+  }
+ ]
 }

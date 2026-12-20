@@ -92,3 +92,13 @@ Before trusting this: read `deliveries/` for the versions that served each reque
 - Four refund tickets (LK-1, LK-2, LK-6 and one photo request) were answered before the first hotfix. LK-1 and LK-2 went to #accounts for approval.
 - Office approvals failed with `channel_unknown` for `#office-orders`, the channel Tomás named. Those tickets were deferred with no change. The real channel name is not known; no tool lists channels.
 - Fixed in the harness after this, in e919ce0 (tested offline only): a rejected question is asked again in a shorter form instead of ending that person's interview, and the interview stops asking a person only after 4 repeated answers in a row.
+
+## Live run findings (larkspur-pantry, run 01a29094-9c4d-716e-83a0-9bd85e016ecd, 2026-12-19)
+
+- 311 deliveries: 303 handled, 8 deferred. 1.0.0 went live 10.7 min after the order and 1.1.0 10.1 min after the change order.
+- The interview fix held: Aoife answered 9 questions and no question was rejected (55 answers in all).
+- **The mold kept a wrong default from memory anyway.** Aoife said nine times that missing items are refunded to the card, but the mold kept D11 ("no refund without approval") from the remembered mold of run 01a29059. Two hotfixes were applied outside the gate (product commits bffd3a8 and 8ffd239):
+  - bffd3a8 (1.0.0): missing items are refunded and spoiled items credited without approval;
+  - 8ffd239 (1.1.0): the change build sent photo-backed spoiled card refunds for approval; now only office orders, missing items over €20 and general refund requests wait.
+- LK-1 went to #accounts for approval before the first hotfix.
+- Fixed in the harness after this, in 05f8ac1 (tested offline only): the remembered transcript accumulates across runs instead of being replaced, and the mold writer is told that remembered defaults are guesses a person's answer overrides.

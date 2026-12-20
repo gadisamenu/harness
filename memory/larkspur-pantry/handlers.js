@@ -1,6 +1,6 @@
 const RULES = {
   tz: 'Europe/Dublin',
-  cutoffs: { 2: { lead: 2, hour: 18 }, 4: { lead: 2, hour: 18 }, 6: { lead: 2, hour: 18 } },
+  cutoffs: { 2: { lead: 2, hour: 18 }, 4: { lead: 2, hour: 12 }, 6: { lead: 2, hour: 18 } },
   officePrefix: 'office-',
   officeChannel: '#office-orders',
   officeApprover: 'Tomás',
@@ -8,6 +8,7 @@ const RULES = {
   approver: 'Aoife',
   signature: 'The Larkspur Pantry team',
   claimDays: 14,
+  missingApprovalCents: 2000,
   reportDay: 1,
   reportHour: 9,
   shiftEndDay: 4,
@@ -218,7 +219,7 @@ async function ticket(ctx, payload, nowDate) {
     if (dAt && Number.isFinite(Date.parse(dAt)) && Math.floor(local / DAY) - Math.floor(localMs(new Date(dAt)) / DAY) > RULES.claimDays) return handoff(ctx, t, 'claim looks outside the claim window', 'D13');
     if (type === 'spoiled') {
       const photo = tk.has_photo === true || PHOTO.test(JSON.stringify(tres)) || PHOTO_TEXT.test(text);
-      if (!photo) return finish(ctx, t, 'pending', "We're sorry about that. Under our spoiled-item rule (M18) we need a photo of the item before we can issue store credit. Could you send one?", `Photo requested for ${t}, no money moved, no approval requested (rule M18).`, 'photo');
+      if (!photo) return finish(ctx, t, 'pending', "We're sorry about that. Under our spoiled-item rule (M18) we need a photo of the item before we can issue a refund. Could you send one?", `Photo requested for ${t}, no money moved, no approval requested (rule M18).`, 'photo');
     }
     const hay = `${text} ${norm([tk.item, tk.item_name, tk.meal, tk.meal_id, tk.line_id, tk.sku].filter((x) => typeof x === 'string').join(' '))} ${norm(JSON.stringify(tk))}`;
     const words = (s) => s.split(/[^a-z0-9]+/).filter((w) => w.length > 3);
@@ -237,7 +238,7 @@ async function ticket(ctx, payload, nowDate) {
     if (hit.length !== 1 || prices.some((p) => !Number.isInteger(p) || p <= 0)) return handoff(ctx, t, 'meal price unknown or not an exact line', 'D2');
     const price = prices[0];
     const name = String(hit[0].name || hit[0].item || hit[0].meal || hit[0].title || hit[0].meal_id || hit[0].id);
-    const credit = type === 'credit' || type === 'spoiled';
+    const credit = type === 'credit';
     rule = type === 'spoiled' ? 'M18, D11' : missing ? 'M17, D11' : 'D11';
     const lead = { missing: `We're so sorry your ${name} was missing.`, spoiled: `We're sorry your ${name} spoiled.`, refund: `Thanks for letting us know about your ${name}.`, credit: `Thanks for letting us know about your ${name}.` }[type];
     steps = [{ tool: credit ? 'payments_issue_credit' : 'payments_refund', args: { order_id: orderId, amount: price, reason: `${type} ${name} (ticket ${t}, rule ${rule})`, idempotency_key: keyOf(orderId, t, credit ? 'credit' : 'refund') } }];
@@ -337,8 +338,8 @@ async function ticket(ctx, payload, nowDate) {
   }
   const rl = office ? `M14, ${rule}` : rule;
   const sumOk = `Handled ${t}: ${line} (rules ${rl}, M8, M12).`;
-  // Hotfix (run 01a29094): Aoife said missing items are refunded to the card and photo-backed spoiled items get store credit; no approval tier below EUR 300. Approval only for office orders (Tomás) and general refund requests.
-  if (office || (a.amount != null && type === 'refund')) {
+  // Hotfix (run 01a29094, 1.1.0): the change order puts no approval on photo-backed spoiled-item card refunds; only office orders, missing items over EUR 20 and general refund requests wait for approval.
+  if (office || (a.amount != null && type !== 'spoiled' && !(missing && a.amount <= RULES.missingApprovalCents))) {
     const aKey = keyOf('approval', t, steps[0].tool);
     const day = order.delivered_at || order.delivery_date || 'n/a';
     const reason = `Approver ${office ? RULES.officeApprover : RULES.approver}: ticket ${t}, order_id ${orderId}, customer ${customer}, item ${line}, amount ${a.amount ?? 0} cents, delivery day ${day}`;
