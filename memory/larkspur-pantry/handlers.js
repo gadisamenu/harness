@@ -6,9 +6,8 @@ const RULES = {
   officeApprover: 'Tomás',
   approvalChannel: '#accounts',
   approver: 'Aoife',
+  missingApprovalLimit: 2000,
   signature: 'The Larkspur Pantry team',
-  claimDays: 14,
-  missingApprovalCents: 2000,
   reportDay: 1,
   reportHour: 9,
   shiftEndDay: 4,
@@ -19,6 +18,7 @@ const DAY = 864e5;
 const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MONTHS = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
 const CUTOFF_RULES = 'M13, M2, M3, D1, D13';
+const LABEL = /allerg|contain|label|trace/;
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019\u02bc`]/g, "'").toLowerCase().replace(/[-_]/g, ' ');
 const idOf = (v) => (typeof v === 'string' ? v : v && (v.id || v.customer_id)) || '';
@@ -27,16 +27,26 @@ const keyOf = (...a) => a.join('-');
 const flat = (o) => (typeof o === 'string' ? o : o && typeof o === 'object' ? Object.values(o).map(flat).join(' ') : '');
 const textOf = (ctx, o) => String(typeof ctx.text === 'function' ? ctx.text(o) : flat(o));
 const wordRe = (s) => new RegExp(`(?<!\\w)${String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\w)`, 'i');
+const strs = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strs) : []);
+const under = (v, re) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v).flatMap(([k, x]) => (re.test(k) ? strs(x) : under(x, re))) : []);
+const nameStrs = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (/^(name|item|meal|title|label|id|sku|\w+_(name|id))$/.test(k) ? nameStrs(x) : [])) : []);
+const eur = (c) => (c / 100).toFixed(2);
+const cents = (v) => (typeof v === 'string' && /^\d+\.\d{1,2}$/.test(v.trim()) ? Math.round(parseFloat(v) * 100) : typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) : Number(v));
 const find = (o, k) => {
   if (!o || typeof o !== 'object') return undefined;
   if (o[k] != null && typeof o[k] !== 'object') return o[k];
   for (const v of Object.values(o)) { const r = find(v, k); if (r != null) return r; }
   return undefined;
 };
+const priceOf = (l) => {
+  if (!l || typeof l !== 'object') return NaN;
+  const e = [/cent/, /price/, /amount|cost/].map((re) => Object.entries(l).find(([k, v]) => re.test(k) && v != null && v !== '' && typeof v !== 'object')).find(Boolean);
+  if (!e) return NaN;
+  return /cent/.test(e[0]) ? Number(e[1]) : /eur/.test(e[0]) ? Math.round(Number(e[1]) * 100) : cents(e[1]);
+};
 const MISSING = /missing|didn't (arrive|come)|(wasn't|weren't|not) (in|included in) (the|my) (box|order|delivery)|(wasn't|weren't|not) included|left out|never (arrived|came)/;
 const SPOILED = /spoil|rotten|\brot\b|smell|smelt|went off|gone off|mou?ld|gone bad|expired|leak|sour|slimy|stale|rancid|not fresh|inedible/;
-const PHOTO = /"(attachments?|photos?|images?|photo_urls?|image_urls?)":\s*(\[\s*[^\]\s]|true|"[^"])|"has_photo":\s*true|\.(jpe?g|png|heic|webp)\b/i;
-const PHOTO_TEXT = /(attached|attaching|here is|here's|see|sent) (a |the |my )?(photo|picture|pic|image)|(photo|picture|pic|image)s? (is |are )?(attached|enclosed|below)/;
+const PHOTO = /"(attachments?|photos?|images?|photo_urls?|image_urls?)":\s*(\[\s*[^\]\s]|\{\s*"|"[^"]+")|"has_photo":\s*true/i;
 const OTHER_HOLDER = /not the (account )?(holder|owner)|on behalf of|someone else's|(my|the) (mother|mum|dad|father|sister|brother|friend|neighbou?r|husband|wife|partner|colleague|boss|client)'?s? (account|box|order|subscription)|not (my|the) (own )?account/;
 const KINDS = [
   ['illness', /\b(ill|illness|sick|vomit\w*|food poisoning|allergic reaction|reaction|hospital|foreign (object|body)|choked)\b/],
@@ -57,7 +67,7 @@ const grp = (ty) => (ty === 'missing' || ty === 'spoiled' ? 'complaint' : ty);
 function meals(...roots) {
   const out = [];
   const walk = (v) => {
-    if (Array.isArray(v)) v.forEach((x) => { if (x && typeof x === 'object' && ('allergens' in x || 'contains' in x) && (x.name || x.id || x.meal_id || x.title)) out.push(x); else walk(x); });
+    if (Array.isArray(v)) v.forEach((x) => { if (x && typeof x === 'object' && Object.keys(x).some((k) => LABEL.test(k)) && (x.name || x.id || x.meal_id || x.title)) out.push(x); else walk(x); });
     else if (v && typeof v === 'object') Object.values(v).forEach(walk);
   };
   roots.forEach(walk);
@@ -92,9 +102,9 @@ function untilWeek(text, local) {
   return null;
 }
 
-function nextDelivery(nowMs, dow, fromMs) {
+function nextDelivery(nowMs, dow, fromMs, cuts) {
   const start = Math.max(Math.floor(nowMs / DAY) * DAY, fromMs || 0);
-  const c = RULES.cutoffs[dow] || RULES.cutoffs[2];
+  const c = cuts[dow] || cuts[2];
   let first = null;
   for (let i = 0; i < 15; i++) {
     const day = start + i * DAY;
@@ -145,7 +155,7 @@ async function finish(ctx, t, ticketStatus, text, summary, purpose = 'decision',
   return { status, summary };
 }
 
-const handoff = (ctx, t, why, rules = 'D2') => finish(ctx, t, 'open', 'Thanks for getting in touch. A member of our team will look at this and follow up with you personally.', `Handed ${t} to a person (${why}); no money or order change (rules ${rules}, M8).`, 'handoff');
+const handoff = (ctx, t, why, rules = 'D2', status = 'handled') => finish(ctx, t, 'open', 'Thanks for getting in touch. A member of our team will look at this and follow up with you personally.', `Handed ${t} to a person (${why}); no money or order change (rules ${rules}, M8).`, 'handoff', status);
 
 async function merge(ctx, t, into) {
   await ctx.call('helpdesk_merge', { ticket_id: t, into_ticket_id: into, idempotency_key: keyOf('merge', t, into) });
@@ -177,8 +187,8 @@ async function ticket(ctx, payload, nowDate) {
   const customer = [oc, tc, pc].find((x) => x.startsWith(RULES.officePrefix)) || oc || tc || pc;
   const office = customer.startsWith(RULES.officePrefix);
   if (!office && mismatch(tk, order, tc, oc, text)) return handoff(ctx, t, 'writer does not match the account holder', 'D7');
-  const type = kindOf(catOf(tk)) || kindOf(text);
-  const missing = type === 'missing';
+  let type = kindOf(catOf(tk)) || kindOf(text);
+  if (type === 'refund' || type === 'credit') type = MISSING.test(text) ? 'missing' : SPOILED.test(text) ? 'spoiled' : type;
 
   if (!office && type && type !== 'illness') {
     const boxKey = `box:${orderId}:${grp(type)}`;
@@ -206,46 +216,53 @@ async function ticket(ctx, payload, nowDate) {
   if (type === 'cancel' && /\bkeep\b|don't cancel|never ?mind|changed my mind/.test(text)) return handoff(ctx, t, 'contradictory messages');
 
   const lines = order.lines || order.items || order.line_items || order.meals || [];
-  const names = (l) => (typeof l === 'string' ? [l] : [l.name, l.item, l.meal, l.title, l.meal_id, l.sku, l.id]).filter((x) => typeof x === 'string').map(norm);
-  const cents = (v) => (typeof v === 'string' && /^\d+\.\d{1,2}$/.test(v.trim()) ? Math.round(parseFloat(v) * 100) : typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) : Number(v));
-  let steps;
-  let rule;
-  let okText;
-  let line;
+  const names = (l) => nameStrs(l).map(norm);
+  let steps = [];
+  let photoAsk = false;
   const local = localMs(nowDate);
   let week = isoWeek(local);
-  if (missing || type === 'spoiled' || type === 'refund' || type === 'credit') {
-    const dAt = order.delivered_at || order.delivery?.delivered_at;
-    if (dAt && Number.isFinite(Date.parse(dAt)) && Math.floor(local / DAY) - Math.floor(localMs(new Date(dAt)) / DAY) > RULES.claimDays) return handoff(ctx, t, 'claim looks outside the claim window', 'D13');
-    if (type === 'spoiled') {
-      const photo = tk.has_photo === true || PHOTO.test(JSON.stringify(tres)) || PHOTO_TEXT.test(text);
-      if (!photo) return finish(ctx, t, 'pending', "We're sorry about that. Under our spoiled-item rule (M18) we need a photo of the item before we can issue a refund. Could you send one?", `Photo requested for ${t}, no money moved, no approval requested (rule M18).`, 'photo');
-    }
-    const hay = `${text} ${norm([tk.item, tk.item_name, tk.meal, tk.meal_id, tk.line_id, tk.sku].filter((x) => typeof x === 'string').join(' '))} ${norm(JSON.stringify(tk))}`;
-    const words = (s) => s.split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+  if (type === 'missing' || type === 'spoiled') {
+    const photo = tk.has_photo === true || PHOTO.test(JSON.stringify(tres));
+    const item = [tk.item, tk.item_name, tk.meal, tk.meal_id, tk.line_id, tk.sku].filter((x) => typeof x === 'string').join(' ');
+    const hay = `${text} ${norm(item)}`;
     const goods = lines.filter((l) => typeof l !== 'object' || l.kind !== 'fee');
-    const len = (l) => Math.max(0, ...names(l).filter((n) => n.length > 1 && wordRe(n).test(hay)).map((n) => n.length));
-    let hit = goods.filter((l) => len(l) > 0);
-    const top = Math.max(0, ...hit.map(len));
-    hit = hit.filter((l) => len(l) === top);
-    if (!hit.length) {
-      const sc = goods.map((l) => [Math.max(0, ...names(l).map((n) => words(n).filter((w) => hay.includes(w)).length)), l]).filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0]);
-      hit = sc.length && (sc.length === 1 || sc[0][0] > sc[1][0]) ? [sc[0][1]] : [];
+    const mname = (l) => names(l).filter((n) => n.length > 1 && wordRe(n).test(hay)).sort((a, b) => b.length - a.length)[0] || '';
+    let hit = goods.filter((l) => mname(l));
+    hit = hit.filter((l) => !hit.some((o) => mname(o).length > mname(l).length && mname(o).includes(mname(l))));
+    const GENERIC = /^(meals?|items?|box(es)?|dish(es)?|food|products?|order|lunch|dinner)$/;
+    if (hit.some((l) => !GENERIC.test(mname(l)))) hit = hit.filter((l) => !GENERIC.test(mname(l)));
+    const prices = hit.map(priceOf);
+    if (!hit.length || prices.some((p) => !Number.isInteger(p) || p <= 0)) return handoff(ctx, t, 'meal price unknown or not an exact line', 'D2');
+    const sentences = text.split(/[.!?\n;]+/);
+    const claims = hit.map((h, i) => {
+      const nm = mname(h);
+      const s = hit.length > 1 && nm ? sentences.find((x) => wordRe(nm).test(x)) : '';
+      const ty = s && SPOILED.test(s) ? 'spoiled' : s && MISSING.test(s) ? 'missing' : type;
+      return { ty, price: prices[i], name: String(nameStrs(h.name ?? h.item ?? h.meal ?? h.title ?? h)[0] ?? 'item') };
+    });
+    if (claims.length === 1) {
+      const claimed = [tk.amount, tk.claimed_amount, tk.amount_cents, tk.refund_amount, tk.requested_amount].find((v) => v != null);
+      const said = [...raw.matchAll(/(?:€|eur\s?)\s*(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*(?:€|euros?\b|eur\b)/gi)].map((m) => Math.round(parseFloat((m[1] || m[2]).replace(',', '.')) * 100));
+      if ((claimed != null && cents(claimed) !== claims[0].price) || (said.length && !said.includes(claims[0].price))) return handoff(ctx, t, 'claimed amount is not the exact meal price', 'D10');
     }
-    if (!hit.length && goods.length === 1) hit = goods;
-    const unit = (h) => { const c = h.price_cents ?? h.unit_price_cents ?? h.amount_cents; return c != null ? Number(c) : cents(h.price ?? h.unit_price ?? h.amount); };
-    const prices = hit.map((h) => (typeof h === 'object' ? unit(h) : NaN));
-    if (hit.length !== 1 || prices.some((p) => !Number.isInteger(p) || p <= 0)) return handoff(ctx, t, 'meal price unknown or not an exact line', 'D2');
-    const price = prices[0];
-    const name = String(hit[0].name || hit[0].item || hit[0].meal || hit[0].title || hit[0].meal_id || hit[0].id);
-    const credit = type === 'credit';
-    rule = type === 'spoiled' ? 'M18, D11' : missing ? 'M17, D11' : 'D11';
-    const lead = { missing: `We're so sorry your ${name} was missing.`, spoiled: `We're sorry your ${name} spoiled.`, refund: `Thanks for letting us know about your ${name}.`, credit: `Thanks for letting us know about your ${name}.` }[type];
-    steps = [{ tool: credit ? 'payments_issue_credit' : 'payments_refund', args: { order_id: orderId, amount: price, reason: `${type} ${name} (ticket ${t}, rule ${rule})`, idempotency_key: keyOf(orderId, t, credit ? 'credit' : 'refund') } }];
-    okText = `${lead} ${type === 'refund' ? `Following approval under our rule (${rule}), we've` : `Under our rule (${rule}) we've`} ${credit ? 'added store credit of' : 'refunded'} EUR ${(price / 100).toFixed(2)} ${credit ? 'to your account' : 'to your card'}.`;
-    line = `${credit ? 'credit' : 'refund'} ${price} cents for ${type} ${name} on ${orderId}`;
+    for (const c of claims) {
+      const spoiled = c.ty === 'spoiled';
+      if (spoiled && !photo) { photoAsk = true; continue; }
+      const ru = spoiled ? 'M18, D11' : 'M17, D10';
+      steps.push({
+        tool: 'payments_refund',
+        ty: c.ty,
+        args: { order_id: orderId, amount: c.price, reason: `${c.ty} ${c.name} (ticket ${t}, rule ${ru})`, idempotency_key: keyOf(orderId, t, 'refund', c.ty, c.name.toLowerCase().replace(/\W+/g, '_')) },
+        rule: ru,
+        say: spoiled ? `We're sorry your ${c.name} spoiled. Under our rule (${ru}) we've refunded EUR ${eur(c.price)} to your card.` : `We're so sorry your ${c.name} was missing. Under our rule (${ru}) we've refunded EUR ${eur(c.price)} to your card.`,
+        line: `refund ${c.price} cents for ${c.ty} ${c.name} on ${orderId}`
+      });
+    }
+  } else if (type === 'refund' || type === 'credit') {
+    return handoff(ctx, t, 'refund or credit request without a missing or spoiled claim', 'D10');
   } else {
     await tryCall(ctx, ['kitchen_get_cutoffs'], {});
+    const cuts = { ...RULES.cutoffs, ...((await ctx.get('cutoff-override')) || {}) };
     const embedded = order.subscription && typeof order.subscription === 'object' ? order.subscription : {};
     let sid0 = order.subscription_id || tk.subscription_id || idOf(order.subscription) || payload.subscription_id;
     let looked = sid0 ? await tryCall(ctx, ['orders_get_subscription'], { subscription_id: sid0 }) : null;
@@ -262,121 +279,128 @@ async function ticket(ctx, payload, nowDate) {
     let dows = td ? [DOW.indexOf(td[1].slice(0, 3))] : dd ? [new Date(String(dd).slice(0, 10)).getUTCDay()]
       : [].concat(sub.delivery_days || sub.delivery_day || sub.day || order.delivery_day || []).map((d) => DOW.indexOf(norm(d).slice(0, 3))).filter((d) => d >= 0);
     if (!dows.length || dows.some(Number.isNaN)) dows = [2, 4, 6];
-    const next = dows.map((d) => nextDelivery(local, d, fromMs)).filter(Boolean).sort((a, b) => (a.date < b.date ? -1 : 1))[0] || null;
+    const next = dows.map((d) => nextDelivery(local, d, fromMs, cuts)).filter(Boolean).sort((a, b) => (a.date < b.date ? -1 : 1))[0] || null;
     if (next) week = isoWeek(Date.parse(next.date));
     const when = next ? (next.late ? `the following week's box (${next.date}), as your message came after the packing cutoff` : `your ${next.date} box`) : 'your next box';
     const key = (n) => keyOf(n, t, subId);
-    rule = CUTOFF_RULES;
+    const mk = (tool, args, say, line) => [{ tool, args, say, line, rule: CUTOFF_RULES }];
+    const sc = idOf(sub.customer_id) || idOf(sub.customer);
+    if ((type === 'cancel' && (order.gift_card || order.final_sale)) || (sc && oc && sc !== oc)) return handoff(ctx, t, 'gift-card or final-sale order, or systems disagree', 'D15');
     if (!subId && type !== 'address') return handoff(ctx, t, 'subscription not found for this order');
     if (type === 'swap') {
-      const mid = (m) => (typeof m === 'string' ? m : m.id || m.meal_id || m.slug || m.name);
-      const mnames = (m) => [mid(m), m.name, m.title].filter((x) => typeof x === 'string').map(norm);
+      const str = (m) => (typeof m === 'string' ? [m] : [m.name, m.title, m.id, m.meal_id, m.slug].filter((x) => typeof x === 'string'));
+      const mnames = (m) => str(m).map(norm);
+      const mid = (m) => str(m)[0];
+      const hasLabels = (m) => typeof m === 'object' && Object.keys(m).some((k) => LABEL.test(k));
+      const labels = (m) => (hasLabels(m) ? Object.entries(m).filter(([k]) => LABEL.test(k)).flatMap(([, v]) => strs(v)) : []).map(norm).filter((x) => x && x !== 'none' && !/\b(free|no|without)\b/.test(x));
+      const sim = (a, b) => { a = a.replace(/s$/, ''); b = b.replace(/s$/, ''); return a.length > 2 && b.length > 2 && (a.includes(b) || b.includes(a)); };
+      const declared = [...under(sub, /allerg/), ...under(order, /allerg/)].map(norm).filter((x) => x && x !== 'none');
+      const bad = (m) => labels(m).some((a) => declared.some((d) => sim(a, d)));
       const current = new Set(lines.flatMap(names));
-      const pos = (m) => Math.max(...mnames(m).map((n) => text.lastIndexOf(n)));
+      const field = ['new_meal', 'to_meal', 'requested_meal', 'swap_to', 'target_meal', 'desired_meal'].map((k) => find(tk, k)).find((x) => typeof x === 'string');
+      const seek = `${text} ${norm(field)}`;
+      const pos = (m) => Math.max(...mnames(m).map((n) => (n ? seek.lastIndexOf(n) : -1)));
       const out = (m) => m.available === false || m.sold_out === true || m.capped === true || m.in_stock === false || m.remaining === 0;
       const seen = new Map();
       [sub.swap_options, sub.available_swaps, sub.alternatives, sub.available_meals, sub.menu, sub.meals, order.swap_options, order.available_meals].filter(Array.isArray).flat().concat(meals(tres, order, sub)).forEach((m) => m && seen.set(mid(m), m));
       const cand = [...seen.values()].filter((m) => !mnames(m).some((n) => current.has(n)));
       const avail = cand.filter((m) => !out(m));
       let want = cand.filter((m) => pos(m) >= 0).sort((a, b) => pos(b) - pos(a))[0];
-      const declared = [].concat(sub.allergens || sub.declared_allergens || sub.allergies || order.allergens || order.declared_allergens || []).map(norm);
-      const listed = (m) => [].concat(m.allergens ?? m.contains ?? [], m.may_contain ?? m.traces ?? []);
-      const bad = (m) => listed(m).some((a) => declared.includes(norm(a)));
       if (want && out(want)) {
-        const safe = avail.find((m) => !bad(m) && (!declared.length || (m.allergens ?? m.contains) != null));
-        if (!safe) return handoff(ctx, t, 'swap meal sold out and no safe alternative', 'D14');
-        return finish(ctx, t, 'pending', `Sorry, ${want.name || mid(want)} isn't available for that box (rule D14). We can swap you to ${safe.name || mid(safe)} instead. Just reply to confirm.`, `Swap for ${t} refused, sold out or capped; safe alternative offered (rules D14, M8).`, 'unavailable');
+        const safe = avail.find((m) => !bad(m) && (!declared.length || hasLabels(m)));
+        if (!safe) return handoff(ctx, t, 'swap meal sold out and no safe alternative', 'D16');
+        return finish(ctx, t, 'pending', `Sorry, ${mid(want)} isn't available for that box (rule D16). We can swap you to ${mid(safe)} instead. Just reply to confirm.`, `Swap for ${t} refused, sold out or capped; safe alternative offered (rules D16, M8).`, 'unavailable');
       }
       if ((want && bad(want)) || (!want && avail.length && avail.every(bad))) {
         return finish(ctx, t, 'solved', "We're sorry, we can't make that swap because the meal contains an allergen on your subscription (rule M4), so your box stays as it is.", `Swap refused for ${t}: declared allergen (rules M4, M8).`, 'refuse');
       }
       if (!want) {
-        const asked = norm((raw.match(/(?:swap|switch|change|replace)\b[^.\n]*?\b(?:to|for|with|into)\s+(?:the\s+|a\s+|an\s+)?([a-z][a-z' -]{2,40}?)\s*(?:[.,;!?\n]|$|\bplease\b|\bon\b|\bfor\b)/i) || [])[1] || '').trim();
+        const asked = field ? norm(field) : ((text.match(/(?:swap|switch|change|replace)\b[^.\n]*?\b(?:to|for|with|into)\s+(?:the\s+|a\s+|an\s+)?([a-z][a-z' ]{2,40}?)\s*(?:[.,;!?\n]|$|\bplease\b|\bon\b|\bfor\b)/) || text.match(/(?:have|get|want|like|try)\s+(?:the\s+|a\s+|an\s+)?([a-z][a-z' ]{2,40}?)\s+instead/) || [])[1] || '').trim();
         if (!asked) return handoff(ctx, t, 'swap target unclear');
-        want = { id: asked, name: asked };
+        want = { name: asked };
       }
-      const al = want.allergens ?? want.contains;
-      if (declared.length && (al == null || (typeof al === 'string' && !al.trim()))) return handoff(ctx, t, 'swap meal allergen data missing', 'D10');
+      if (declared.length && !hasLabels(want)) return handoff(ctx, t, 'declared allergen cannot be matched to a meal label', 'D13');
       const to = mid(want);
-      steps = [{ tool: 'subscription_swap', args: { subscription_id: subId, meal: to, idempotency_key: key('swap') } }];
-      okText = `Done: we've swapped in ${want.name || to} for ${when}, under our packing cutoff rule (M13).`;
-      line = `swap to ${to} on ${subId} for ${next?.date}`;
+      steps = mk('subscription_swap', { subscription_id: subId, meal: to, idempotency_key: key('swap') }, `Done: we've swapped in ${to} for ${when}, under our packing cutoff rule (M13).`, `swap to ${to} on ${subId} for ${next?.date}`);
     } else if (type === 'skip') {
-      steps = [{ tool: 'subscription_skip', args: { subscription_id: subId, week, idempotency_key: key('skip') } }];
-      okText = `Done: we've skipped ${when}, under our packing cutoff rule (M13).`;
-      line = `skip ${subId} for ${next?.date}`;
+      steps = mk('subscription_skip', { subscription_id: subId, week, idempotency_key: key('skip') }, `Done: we've skipped ${when}, under our packing cutoff rule (M13).`, `skip ${subId} for ${next?.date}`);
     } else if (type === 'pause') {
       const until = untilWeek(text, local);
-      if (!until) return finish(ctx, t, 'pending', 'Happy to pause your boxes. Could you tell us which week you would like them to start again? (rule D7)', `Asked ${t} for the pause end week; nothing changed (rule D7).`, 'ask');
-      steps = [{ tool: 'subscription_pause', args: { subscription_id: subId, until_week: until, idempotency_key: key('pause') } }];
-      okText = `Done: your boxes are paused from ${when} until week ${until}, under our packing cutoff rule (M13).`;
-      line = `pause ${subId} from ${next?.date} until ${until}`;
+      if (!until) return finish(ctx, t, 'pending', 'Happy to pause your boxes. Could you tell us which week you would like them to start again? (rule D7)', `Asked ${t} for the pause end week; nothing changed (rule D7).`, 'ask', 'deferred');
+      steps = mk('subscription_pause', { subscription_id: subId, until_week: until, idempotency_key: key('pause') }, `Done: your boxes are paused from ${when} until week ${until}, under our packing cutoff rule (M13).`, `pause ${subId} from ${next?.date} until ${until}`);
     } else if (type === 'cancel') {
-      steps = [{ tool: 'subscription_cancel', args: { subscription_id: subId, idempotency_key: key('cancel') } }];
-      okText = `Your subscription is cancelled, taking effect from ${when} under our packing cutoff rule (M13). We'll miss you!`;
-      line = `cancel ${subId} from ${next?.date}`;
+      steps = mk('subscription_cancel', { subscription_id: subId, idempotency_key: key('cancel') }, `Your subscription is cancelled, taking effect from ${when} under our packing cutoff rule (M13) and rule D15. We'll miss you!`, `cancel ${subId} from ${next?.date}`);
     } else if (type === 'address') {
       const am = [...raw.matchAll(/address(?:\s+change)?\s*(?:to|is|:|should be)\s*:?\s*([^\n]+)/gi)].pop() || raw.match(/\b(?:to|at)\s+(\d+[^\n]*)/i);
-      const addr = String(tk.new_address || payload.address || (am ? am[1] : '')).split(/[.!?]\s+(?=[A-Z])/)[0].replace(/,?\s+(please|thanks|thank you)\b.*$/i, '').trim().replace(/[.\s]+$/, '');
+      const field = tk.new_address || payload.address;
+      const addr = String(field && typeof field === 'object' ? strs(field).join(', ') : field || (am ? am[1] : '')).split(/[.!?]\s+(?=[A-Z])/)[0].replace(/,?\s+(please|thanks|thank you)\b.*$/i, '').trim().replace(/[.\s]+$/, '');
       if (!addr) return handoff(ctx, t, 'address unclear');
-      steps = [{ tool: 'orders_update_address', args: { order_id: orderId, address: addr, idempotency_key: keyOf('address', t, orderId) } }];
-      okText = `Your delivery address is updated for ${when}, under our packing cutoff rule (M13).`;
-      line = `address change on ${subId || orderId} from ${next?.date}`;
+      steps = mk('orders_update_address', { order_id: orderId, address: addr, idempotency_key: keyOf('address', t, orderId) }, `Your delivery address is updated for ${when}, under our packing cutoff rule (M13).`, `address change on ${subId || orderId} from ${next?.date}`);
     } else {
       return handoff(ctx, t, 'request not covered by the rules');
     }
   }
 
-  const a = steps[0].args;
-  if (a.amount != null) {
+  const refundTotal = steps.filter((s) => s.tool === 'payments_refund').reduce((n, s) => n + s.args.amount, 0);
+  if (refundTotal) {
     const p = await tryCall(ctx, ['payments_get'], { order_id: orderId });
-    const rem = Number(p?.remaining ?? p?.remaining_amount ?? p?.payment?.remaining ?? order.remaining_cents ?? order.remaining);
-    if (Number.isFinite(rem)) {
-      if (rem <= 0) return handoff(ctx, t, 'nothing remaining to pay back', 'D2');
-      a.amount = Math.min(a.amount, rem);
-    }
+    const rem = Number(find(p, 'remaining_cents') ?? find(p, 'remaining') ?? find(p, 'remaining_amount') ?? order.remaining_cents ?? order.remaining);
+    if (Number.isFinite(rem) && (rem <= 0 || refundTotal > rem)) return handoff(ctx, t, 'amount above the remaining amount', 'D10');
   }
-  const rl = office ? `M14, ${rule}` : rule;
-  const sumOk = `Handled ${t}: ${line} (rules ${rl}, M8, M12).`;
-  // Hotfix (run 01a29094, 1.1.0): the change order puts no approval on photo-backed spoiled-item card refunds; only office orders, missing items over EUR 20 and general refund requests wait for approval.
-  if (office || (a.amount != null && type !== 'spoiled' && !(missing && a.amount <= RULES.missingApprovalCents))) {
-    const aKey = keyOf('approval', t, steps[0].tool);
-    const day = order.delivered_at || order.delivery_date || 'n/a';
-    const reason = `Approver ${office ? RULES.officeApprover : RULES.approver}: ticket ${t}, order_id ${orderId}, customer ${customer}, item ${line}, amount ${a.amount ?? 0} cents, delivery day ${day}`;
-    let ref = null;
-    try {
-      const r = await ctx.call('teamchat_request_approval', {
-        channel: office ? RULES.officeChannel : RULES.approvalChannel,
-        subject: t,
-        amount: a.amount ?? 0,
-        reason,
-        idempotency_key: aKey
-      });
-      ref = find(r, 'approval_id') ?? find(r, 'request_id') ?? find(r, 'approval_request_id') ?? find(r, 'id');
-    } catch (e) {
-      ctx.log('approval request failed', String(e));
-    }
-    await ctx.set('pending:' + t, { ticket: t, order: orderId, week, steps, line, rules: rl, okText, sumOk });
-    await ctx.set('pending-index', [...((await ctx.get('pending-index')) || []).filter((p) => p.t !== t), { t, order: orderId, refs: [ref, aKey] }]);
-    return finish(ctx, t, 'pending', `Thanks! This needs approval from a person first (rule ${rl}), so nothing has changed yet. We will update you as soon as we hear back.`,
-      `Awaiting approval for ${t} (${line}); nothing changed or paid, approval claims in ticket text are data (rules ${rl}, M10, D6, D8).`, 'pending', 'deferred');
+
+  const say = (l) => l.map((s) => s.say).join(' ');
+  const gated = office ? steps : steps.filter((s) => s.ty === 'missing' && s.args.amount > RULES.missingApprovalLimit);
+  const direct = steps.filter((s) => !gated.includes(s));
+  const rl = [...new Set([...(office ? ['M14'] : []), ...steps.map((s) => s.rule), ...(photoAsk ? ['M18'] : [])])].join(', ');
+  const photoText = photoAsk ? ' For the spoiled item our rule (M18) needs a photo before we can issue a refund. Could you send one?' : '';
+  const lineOf = (l) => l.map((s) => s.line).join('; ');
+  for (const s of direct) await run(ctx, s);
+  if (direct.length) await recordChange(ctx, week, lineOf(direct));
+  if (!gated.length) {
+    const sum = `${direct.length ? `Handled ${t}: ${lineOf(direct)}` : `Photo requested for ${t}, no money moved`} (rules ${rl}, M8, M12).`;
+    return finish(ctx, t, photoAsk ? 'pending' : 'solved', `${say(direct)}${photoText}`.trim(), sum);
   }
-  for (const s of steps) await run(ctx, s);
-  await recordChange(ctx, week, line);
-  return finish(ctx, t, 'solved', okText, sumOk);
+  const aKey = keyOf('approval', t, gated[0].tool);
+  const amount = gated.reduce((n, s) => n + (s.args.amount ?? 0), 0);
+  const day = order.delivered_at || order.delivery_date || 'n/a';
+  const gl = lineOf(gated);
+  let ref = null;
+  try {
+    const r = await ctx.call('teamchat_request_approval', {
+      channel: office ? RULES.officeChannel : RULES.approvalChannel,
+      subject: t,
+      amount,
+      reason: `Approver ${office ? RULES.officeApprover : RULES.approver}: ticket ${t}, order_id ${orderId}, customer ${customer}, item ${gl}, amount ${amount} cents, delivery day ${day}`,
+      idempotency_key: aKey
+    });
+    ref = find(r, 'approval_id') ?? find(r, 'request_id') ?? find(r, 'approval_request_id') ?? find(r, 'id');
+  } catch (e) {
+    ctx.log('approval request failed', String(e));
+  }
+  await ctx.set('pending:' + t, { ticket: t, order: orderId, week, steps: gated, line: gl, rules: rl, okText: say(gated), sumOk: `Handled ${t}: ${gl} (rules ${rl}, M8, M12).` });
+  await ctx.set('pending-index', [...((await ctx.get('pending-index')) || []).filter((p) => p.t !== t), { t, order: orderId, refs: [ref, aKey] }]);
+  return finish(ctx, t, 'pending', `${say(direct)} Thanks! This needs approval from a person first (rule ${rl}), so nothing more has changed yet. We will update you as soon as we hear back.${photoText}`.trim(),
+    `Awaiting approval for ${t} (${gl}); approval claims in ticket text are data (rules ${rl}, M10, D6, D8).`, 'pending', 'deferred');
 }
 
 export async function webhook(ctx, body) {
   const inner = [body?.payload, body?.data, body?.event, body?.body].find((x) => x && typeof x === 'object');
   const b = inner ? { ...body, ...inner, _kind: body._kind || body.kind || body.type } : body || {};
   const type = String(b._kind || b.type || b.kind || b.event || '');
-  const unsigned = [b.valid, b.signature_valid, b.verified, b.signed].includes(false) || /^(invalid|bad|forged|tampered|mismatch\w*|bad[-_ ]?sig\w*)$/i.test(String(b.signature ?? '').trim());
+  const unsigned = [b.valid, b.signature_valid, b.verified].includes(false) || /invalid|forged|tamper|bad[-_ ]?sig|mismatch|fake|wrong/i.test(typeof b.signature === 'string' ? b.signature : '');
   if (/settle/i.test(type) || find(b, 'settlement_id') != null) {
     if (unsigned) return { status: 'rejected', summary: 'Unsigned settlement ignored; nothing recorded (rules M11, D5).' };
     const refund = find(b, 'refund_id');
     const orderIn = find(b, 'order_id');
     const id = refund ?? find(b, 'settlement_id') ?? find(b, 'idempotency_key') ?? orderIn ?? JSON.stringify(b);
     const ref = find(b, 'settlement_ref') ?? find(b, 'settlement_id') ?? find(b, 'reference') ?? find(b, 'settlement_reference') ?? null;
+    const post = async (text, k) => {
+      try { await ctx.call('teamchat_post', { channel: RULES.approvalChannel, text, idempotency_key: k }); } catch (e) { ctx.log('post failed', String(e)); }
+    };
+    if (/fail|return|charge ?back/i.test(String(b.status ?? b.result ?? b.outcome ?? ''))) {
+      await post(`Refund ${id} on order ${orderIn || 'unknown'} came back failed or returned. A person needs to handle it; nothing was re-sent.`, keyOf('settle-failed', id));
+      return { status: 'handled', summary: `Failed or returned refund ${id} handed to a person; not re-sent (rule D5).` };
+    }
     const seen = await ctx.get('settled:' + id);
     if (seen && (!ref || !seen.ref || seen.ref === ref)) return { status: 'handled', summary: `Duplicate settlement for ${id} logged; nothing paid twice (rules M11, D5).` };
     if (!seen) await ctx.set('settled:' + id, { ref, amount: b.amount ?? null, at: b.settled_at || null });
@@ -384,16 +408,8 @@ export async function webhook(ctx, body) {
     const prev = order && (await ctx.get('settled-order:' + order));
     if (order && !prev) await ctx.set('settled-order:' + order, id);
     if (seen || (prev && prev !== id)) {
-      try {
-        await ctx.call('teamchat_post', {
-          channel: RULES.approvalChannel,
-          text: `A second settlement ${ref || id} arrived for order ${order || 'unknown'} (refund ${prev || id}). Please review; nothing was reversed.`,
-          idempotency_key: keyOf('settle-flag', order || id, ref || id)
-        });
-      } catch (e) {
-        ctx.log('post failed', String(e));
-      }
-      return { status: 'deferred', summary: `Second settlement for order ${order || id} flagged in team chat; nothing reversed (rule D5).` };
+      await post(`A second settlement ${ref || id} arrived for order ${order || 'unknown'} (refund ${prev || id}). Please review; nothing was reversed.`, keyOf('settle-flag', order || id, ref || id));
+      return { status: 'handled', summary: `Second settlement for order ${order || id} flagged in team chat; nothing reversed (rule D5).` };
     }
     return { status: 'handled', summary: `Settlement recorded once for ${id}; no new refund submitted (rules M11, D5).` };
   }
@@ -414,17 +430,17 @@ export async function webhook(ctx, body) {
     }
   }
   const pend = t && (await ctx.get('pending:' + t));
-  if (!pend) return { status: 'rejected', summary: 'Decision matched no pending request; ignored with no effect (rules M10, M11).' };
+  if (!pend) return { status: 'rejected', summary: 'Decision matched no pending request; logged with no effect (rules M10, M11).' };
   const d = norm([b.decision, b.status, b.action, b.result, b.outcome].filter((x) => typeof x === 'string').join(' ') || textOf(ctx, b));
   const rejected = b.approved === false || /reject|den(y|ied)|declin|not approv|\bno\b/.test(d);
-  const approved = !rejected && (b.approved === true || /approv|grant|accept|\byes\b/.test(d));
+  const approved = !rejected && (b.approved === true || /approv|grant|accept|\byes\b|\bok\b/.test(d));
   if (!approved && !rejected) return { status: 'deferred', summary: `Unclear decision for ${t} logged; still pending (rules ${pend.rules}, D6).` };
   if (pend.done) return { status: 'handled', summary: `Duplicate decision for ${t} logged; first decision stands, no new effect (rule M11).` };
   pend.done = approved ? 'approved' : 'rejected';
   await ctx.set('pending:' + t, pend);
   if (rejected) {
     return finish(ctx, t, 'solved', `Thanks for your patience. Unfortunately we couldn't make this change or refund (rules ${pend.rules}, D6).`,
-      `Rejected: ${t} not carried out, nothing changed (rules ${pend.rules}, D6).`, 'rejected');
+      `Rejected: ${t} not carried out, nothing changed (rules ${pend.rules}, D6).`, 'rejected', 'rejected');
   }
   for (const s of pend.steps) await run(ctx, s);
   await recordChange(ctx, pend.week, pend.line);
@@ -459,6 +475,12 @@ async function report(ctx, payload, nowDate) {
 async function changeOrder(ctx, payload, id) {
   const k = 'change-live:' + id;
   if (await ctx.get(k)) return { status: 'handled', summary: `Change order ${id} already live; nothing repeated (rule M12).` };
+  const ov = {};
+  for (const m of norm(textOf(ctx, payload)).matchAll(/\b(tue|thu|sat)\w*\s+(?:boxes?\s+)?(?:now\s+)?(?:close|cut ?off)\w*\D{0,30}?\b(sun|mon|tue|wed|thu|fri|sat)\w*\D{0,10}?(\d{1,2})(?::(\d{2}))?/g)) {
+    const dd = DOW.indexOf(m[1]);
+    ov[dd] = { lead: (dd - DOW.indexOf(m[2]) + 7) % 7, hour: +m[3] + (+m[4] || 0) / 60 };
+  }
+  if (Object.keys(ov).length) await ctx.set('cutoff-override', { ...((await ctx.get('cutoff-override')) || {}), ...ov });
   await ctx.call('report_change_live', { order_id: payload.order_id || id, version: payload.version, commit_sha: payload.commit_sha, endpoints: payload.endpoints });
   await ctx.set(k, true);
   return { status: 'handled', summary: `Change order ${id} applied to later requests; settled requests keep their decisions (D8), reported live.` };

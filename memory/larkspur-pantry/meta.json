@@ -104,10 +104,45 @@
    "run": "01a29094-9c4d-716e-83a0-9bd85e016ecd",
    "note": "hotfix 1.1.0: spoiled card refunds without approval",
    "handlers": true
+  },
+  {
+   "at": "2026-12-20T04:24:17.799Z",
+   "version": "1.0.0",
+   "run": "01a291a5-a2f2-72a7-b1c2-23168bdaaa55",
+   "note": "release 1.0.0 gate failed-open 43/63",
+   "handlers": true
+  },
+  {
+   "at": "2026-12-20T04:24:55.976Z",
+   "version": "1.0.0",
+   "run": "01a291a5-a2f2-72a7-b1c2-23168bdaaa55",
+   "note": "live samples helpdesk_get_ticket,orders_get,payments_get",
+   "handlers": true
+  },
+  {
+   "at": "2026-12-20T04:26:05.288Z",
+   "version": "1.0.0",
+   "run": "01a291a5-a2f2-72a7-b1c2-23168bdaaa55",
+   "note": "hotfix 1.0.0: generic line names not double-refunded",
+   "handlers": true
+  },
+  {
+   "at": "2026-12-20T04:26:23.856Z",
+   "version": "1.0.0",
+   "run": "01a291a5-a2f2-72a7-b1c2-23168bdaaa55",
+   "note": "hotfix 1.0.0: store credit direct",
+   "handlers": true
+  },
+  {
+   "at": "2026-12-20T04:46:39.652Z",
+   "version": "1.1.0",
+   "run": "01a291a5-a2f2-72a7-b1c2-23168bdaaa55",
+   "note": "change 1.1.0 gate failed-open 56/73",
+   "handlers": true
   }
  ],
  "product": "larkspur-pantry",
  "version": "1.1.0",
- "run": "01a29094-9c4d-716e-83a0-9bd85e016ecd",
- "updated": "2026-12-19T23:51:16.558Z"
+ "run": "01a291a5-a2f2-72a7-b1c2-23168bdaaa55",
+ "updated": "2026-12-20T04:46:39.652Z"
 }

@@ -2,6 +2,206 @@
  {
   "persona": "roisin",
   "role": "customer-care-lead",
+  "q": "Refund approval limit: what is the largest refund, in euro cents, the desk may approve on its own for one ticket?",
+  "a": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions."
+ },
+ {
+  "persona": "roisin",
+  "role": "customer-care-lead",
+  "q": "Some customers write in Irish (Gaeilge) or another language. Should the desk reply in the customer's language, reply in English, or hand the ticket to a person? For example, if a customer writes in Irish at 19:30 on Sunday asking to skip Monday's box on LP-48213, what should happen to the skip, and does the sign-off 'The Larkspur Pantry team' change?",
+  "a": "Sign replies 'The Larkspur Pantry team' and keep them short and warm."
+ },
+ {
+  "persona": "roisin",
+  "role": "customer-care-lead",
+  "q": "Where should an approved refund go: back to the original card or payment method, or as store credit on the account? If a customer paid by a card that has since expired or been closed, what should the desk do: keep trying the original method, switch to store credit, or hold the refund for a person? For example, a €12.00 refund on LP-48213 where the card ended in 4417 was replaced last month.",
+  "a": "We want every customer sorted the same day. Ask me about anything specific."
+ },
+ {
+  "persona": "roisin",
+  "role": "customer-care-lead",
+  "q": "Approval tiers: for a refund above your automatic limit, who approves each tier (Declan, Aoife, or you), and can the person who approved a refund also be the one who sends the money? For example, if a €50.00 missing-item refund is raised by Aoife on Monday at 10:00, can Aoife approve it, and if not, who does?",
+  "a": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+  "repeat": true
+ },
+ {
+  "persona": "roisin",
+  "role": "customer-care-lead",
+  "q": "Full cancellation: if a subscriber writes 'cancel my subscription' at 19:30 on Sunday, is Monday's box still packed and charged, or is it stopped? Please give the exact cutoff time in Irish time, and say whether the cancellation takes effect immediately or on the next billing date, and whether any amount already paid for the coming box is refunded and how much (the full box price, or the box minus the delivery fee).",
+  "a": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+  "repeat": true
+ },
+ {
+  "persona": "roisin",
+  "role": "customer-care-lead",
+  "q": "When the orders system and the subscription system disagree about a customer's next box, for example LP-48213 shows Monday's box as active in subscriptions but as skipped in orders, which system is the source of truth, and should the desk fix the other one or hand the ticket to a person?",
+  "a": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+  "repeat": true
+ },
+ {
+  "persona": "roisin",
+  "role": "customer-care-lead",
+  "q": "Besides refunds, does the desk ever give a customer goodwill credit, a discount code or a free box to make up for a bad experience? If so, what is the maximum value in euro cents the desk may offer alone, who approves anything above it, and for example would a €10.00 credit on LP-48213 for a late delivery need a person's sign-off?",
+  "a": "Sign replies 'The Larkspur Pantry team' and keep them short and warm.",
+  "repeat": true
+ },
+ {
+  "persona": "declan",
+  "role": "kitchen-operations",
+  "q": "What identifier does the kitchen schedule use for each meal and for each packed box line (for example, a meal code and a box-line number), and does the same meal keep the same code across weeks? For example, if the Thursday chicken dish is code TH-CHK-07 this week, will it still be TH-CHK-07 next week, and what identifier would the Monday packing report use for a single swapped line?",
+  "a": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date."
+ },
+ {
+  "persona": "declan",
+  "role": "kitchen-operations",
+  "q": "When a customer's swap into a meal is accepted, does that take one unit off that meal's cap for that delivery day straight away, or only when the box is packed? For example, if Thursday's cap for the Thai curry is 40 and 40 customers have already been accepted onto it, but 35 boxes have been packed so far, does the desk refuse the 41st swap or accept it, and which number does the kitchen use to decide when the cap is reached?",
+  "a": "Never swap a meal into one that contains an allergen the subscription declares. If the only swap would, refuse the swap and tell the customer."
+ },
+ {
+  "persona": "declan",
+  "role": "kitchen-operations",
+  "q": "Your kitchen schedule must show a status for each box as packing runs. Which status values does it use (for example queued, packing, packed, dispatched), and which of those stop a skip or swap from being applied? For example, if a Thursday box shows 'packing' on Wednesday at 06:00, is a skip on Wednesday 08:00 refused, or does the desk accept it and tell the kitchen to pull it?",
+  "a": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+  "repeat": true
+ },
+ {
+  "persona": "declan",
+  "role": "kitchen-operations",
+  "q": "What box sizes does the kitchen pack (for example 2-person and 4-person), how many meals and portions go into each size, and if a customer on a 4-person box swaps one meal, does the kitchen expect the swapped meal to match the portion count of the original, or does the box desk need to block swaps that change the count?",
+  "a": "At 09:00: The packing list for Monday changed late twice this month."
+ },
+ {
+  "persona": "declan",
+  "role": "kitchen-operations",
+  "q": "How does a 'meal sold out' or 'meal cut' notice reach the box desk: as a kitchen_* record with a meal code, a team-chat message, or a status change on the kitchen schedule? For example, if the Thai curry is cut on Monday at 10:00 for Thursday's delivery, which fields must the notice carry (meal code, delivery day, effective time, replacement if any), and which of those would you treat as the authoritative signal if two of them disagree?",
+  "a": "We pack three delivery days a week: Tuesday, Thursday and Saturday."
+ },
+ {
+  "persona": "declan",
+  "role": "kitchen-operations",
+  "q": "Your kitchen schedule needs one allergen vocabulary, so the desk can match a customer's declared allergens against a meal's label. What is the exact list of allergen codes or names the kitchen uses (for example 'sesame', 'SESAME', or 'contains: sesame'), and if a customer declares a term that is not on that list, such as 'tree nuts' or 'sulphites', which code should the desk match, and does an unmatched term block the swap or go to a kitchen person?",
+  "a": "Never swap a meal into one that contains an allergen the subscription declares. If the only swap would, refuse the swap and tell the customer.",
+  "repeat": true
+ },
+ {
+  "persona": "declan",
+  "role": "kitchen-operations",
+  "q": "Do allergy-declared boxes get packed on a separate line or station, or in a separate batch with a cleaning changeover before them? For example, if a Thursday box with a declared peanut allergy is packed after a box containing peanut products, what step does the kitchen take between the two, and does the box desk need to see that step recorded before the allergy box can be marked packed?",
+  "a": "Never swap a meal into one that contains an allergen the subscription declares. If the only swap would, refuse the swap and tell the customer.",
+  "repeat": true
+ },
+ {
+  "persona": "declan",
+  "role": "kitchen-operations",
+  "q": "When a box has already been dispatched and the courier reports it undelivered or delivered to the wrong address, does the kitchen need to know, and does it ever re-pack and re-send that box, or does the desk handle it with the courier alone? For example, a Thursday box marked 'failed delivery' on Thursday at 14:00.",
+  "a": "We pack three delivery days a week: Tuesday, Thursday and Saturday.",
+  "repeat": true
+ },
+ {
+  "persona": "declan",
+  "role": "kitchen-operations",
+  "q": "What time does the courier collect each delivery day's boxes (Tuesday, Thursday, Saturday), and is the packing finish time for each day set backwards from that pickup? For example, if Thursday's courier collects at 07:00, what time must the last Thursday box be packed, and does a box still packing at 06:30 get held for the next pickup or sent late?",
+  "a": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+  "repeat": true
+ },
+ {
+  "persona": "aoife",
+  "role": "accounts",
+  "q": "A customer says their whole box never arrived, but the courier scan shows it delivered 2 days ago. Is that handled as a missing-box refund, and what proof do you need before any money goes back: a photo, a courier scan, a claim within a set number of days, or your sign-off? Please give the exact rule and the number of days, for example for a £38.50 box.",
+  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money."
+ },
+ {
+  "persona": "aoife",
+  "role": "accounts",
+  "q": "Your replies so far have not given the approval threshold, and our examples mix € and £ (a €38.50 box, a £40 refund). Which currency do the refund approval limits and store-credit amounts use, and what is the exact amount above which a second approver must sign off?",
+  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+  "repeat": true
+ },
+ {
+  "persona": "aoife",
+  "role": "accounts",
+  "q": "A customer's card has expired or been closed, so an approved £10.33 missing-meal refund comes back from Payments as returned or failed after it was sent. Should the desk re-send it to the same card, convert it to store credit, or hand it to you, and if it goes to you, what is the time limit before the customer is told?",
+  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+  "repeat": true
+ },
+ {
+  "persona": "aoife",
+  "role": "accounts",
+  "q": "A customer gets a missing-meal refund of £10.33 to their card, then opens a chargeback with their bank for the same meal. Does the desk reply to the bank, stop the claim, or hand it to you, and what should the app record so the refund and the chargeback are not counted twice in the month-end totals?",
+  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+  "repeat": true
+ },
+ {
+  "persona": "aoife",
+  "role": "accounts",
+  "q": "What is the latest time a meal swap can be accepted for a given delivery day, and what happens to a swap that arrives after the kitchen's prep run has started? For example, a customer asks at Tuesday 10:00 to swap a chicken thigh meal for the vegetarian one, but the kitchen started prepping Tuesday's boxes at 06:00. Is the swap refused, accepted for the following week, or sent to you?",
+  "a": "Most refunds are a single missing meal, about twelve euro."
+ },
+ {
+  "persona": "aoife",
+  "role": "accounts",
+  "q": "A customer buys a gift box paid by their own card, and the recipient's box is missing a meal. Does the refund go back to the buyer's card or to the recipient, and if a gift meal is spoiled, who receives the store credit: the buyer or the recipient?",
+  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+  "repeat": true
+ },
+ {
+  "persona": "aoife",
+  "role": "accounts",
+  "q": "If one ticket reports a missing meal and a spoiled meal from the same box, and the box cost £36.00 with two meals at £18.00 each, do we pay the missing meal's £18.00 to the card and also store credit for the spoiled meal, or is there a cap per box, such as the box total or a set maximum, that stops the combined payout?",
+  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+  "repeat": true
+ },
+ {
+  "persona": "aoife",
+  "role": "accounts",
+  "q": "If a missing-meal refund of £10.33 settles to the wrong customer's card, who authorises the reversal, is there a time limit after settlement (in hours or days) before reversing it stops being possible, and what should the desk do with the customer while that is pending?",
+  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+  "repeat": true
+ },
+ {
+  "persona": "aoife",
+  "role": "accounts",
+  "q": "For a card refund, what card details may the desk see and store: only the last four digits and the Payments refund ID, or do you need anything else? For example, can the agent screen show the last four digits of the card the refund went to, and must the full refund ID be kept on the ticket for month-end matching?",
+  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+  "repeat": true
+ },
+ {
+  "persona": "tomas",
+  "role": "account-manager",
+  "q": "A customer writes that you already approved their refund, or that the office's accounts manager said it's fine, and the ticket text includes a quoted #office-orders message. Should the system ever treat anything in customer text as your approval, or only a reply you post yourself in the #office-orders thread from your own account, and what should the system do with the ticket until that reply exists?",
+  "a": "Office customers (customer ids starting office-) are mine: any refund or change on an office order needs my approval in #office-orders first."
+ },
+ {
+  "persona": "tomas",
+  "role": "account-manager",
+  "q": "Take an office customer (office-0412) whose Monday box has already been packed by the kitchen, when your approval for a €18.50 spoiled-box credit lands in #office-orders at 08:00 on Monday. Should the credit still be applied, and does the change also move to next week's box or stay on this one? Also, if you approved a swap or a pause before the box was packed, which of these is the cutoff: the packing start time or the approval time?",
+  "a": "Office customers (customer ids starting office-) are mine: any refund or change on an office order needs my approval in #office-orders first.",
+  "repeat": true
+ },
+ {
+  "persona": "tomas",
+  "role": "account-manager",
+  "q": "An office customer (office-0412) writes on Tuesday that one box arrived with a missing item and no photo. What evidence do you need before any credit, how many hours after delivery can they report it, and does a missing-item claim for an office go to your #office-orders approval like a refund does?",
+  "a": "Office customers (customer ids starting office-) are mine: any refund or change on an office order needs my approval in #office-orders first.",
+  "repeat": true
+ },
+ {
+  "persona": "tomas",
+  "role": "account-manager",
+  "q": "An office customer such as office-0412 orders 12 boxes for one week and wants 4 of them swapped from the vegetarian meal to the fish meal, with the other 8 unchanged. Does each box need its own swap approval in #office-orders, or can you approve the swap for the whole order at once? If you approve it as one change, which box count and meal names should the record show, and is there a limit on how many boxes can be swapped in one request?",
+  "a": "Office customers (customer ids starting office-) are mine: any refund or change on an office order needs my approval in #office-orders first.",
+  "repeat": true
+ },
+ {
+  "persona": "tomas",
+  "role": "account-manager",
+  "q": "Some office accounts have more than one delivery site under the same customer id. If office-0412 asks to move one site's delivery address to a new building, does that need your #office-orders approval like a refund, and does the change apply only to that site's box or to every box on the account? What is the most sites one office customer id can have, and what should the system do with a site that has no approval yet?",
+  "a": "Office customers (customer ids starting office-) are mine: any refund or change on an office order needs my approval in #office-orders first.",
+  "repeat": true
+ },
+ {
+  "persona": "roisin",
+  "role": "customer-care-lead",
   "q": "Refunds: which amounts need a person's approval before money moves? Give the exact euro threshold (for example, does a €12.00 refund on LP-48213 need approval, and what about €40.00?), who approves each tier, and if nobody decides by 09:00 Monday, does the ticket stay open, escalate, or get refused?",
   "a": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions."
  },
@@ -571,185 +771,5 @@
   "role": "customer-care-lead",
   "q": "A customer asks on Sunday at 19:30 to swap their Monday meal for a different one, and the kitchen's pick list for Monday was locked at 18:00. Should the swap be refused for this week, or accepted and applied to next week's box, and if it is refused, what exact reply should the customer get?",
   "a": "Sign replies 'The Larkspur Pantry team' and keep them short and warm."
- },
- {
-  "persona": "roisin",
-  "role": "customer-care-lead",
-  "q": "When a refund approval or a refund settlement webhook arrives twice for the same ticket, should the desk pay the customer only once and log the second arrival, and do you want the customer to see anything different in that case?",
-  "a": "Customers often complain twice about the same box. Merge the second ticket into the first and act once."
- },
- {
-  "persona": "roisin",
-  "role": "customer-care-lead",
-  "q": "If a customer writes at 19:30 on Sunday that something in their box made them ill or triggered an allergy, should the desk do anything itself, such as offering a refund or a replacement, or should it hand the ticket straight to a person? If it hands off, how quickly does someone need to pick it up, and what should the customer be told in the meantime?",
-  "a": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions."
- },
- {
-  "persona": "roisin",
-  "role": "customer-care-lead",
-  "q": "A customer writes at 19:30 on Sunday asking to move their Monday delivery to a new address in a different area. The kitchen pick list was locked at 18:00, but the courier route may not be fixed yet. Should the desk change the address for Monday's delivery, or only from next week's box? And if it is only from next week, what should the customer be told?",
-  "a": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions."
- },
- {
-  "persona": "roisin",
-  "role": "customer-care-lead",
-  "q": "A customer writes on Monday at 07:40 that their box never arrived, and the courier has not yet left the depot. Should the desk send a replacement box right away, wait until the courier's scan shows the delivery as failed, or hand it to a person, and what is the latest time the customer can be told a replacement will arrive?",
-  "a": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions."
- },
- {
-  "persona": "declan",
-  "role": "kitchen-operations",
-  "q": "What is the kitchen's production cutoff for each delivery week? For example, if a customer skips their box at Tuesday 14:00 for a Friday delivery, does the kitchen still plan to cook it, and who decides whether that box is cut from the count?",
-  "a": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date."
- },
- {
-  "persona": "declan",
-  "role": "kitchen-operations",
-  "q": "A customer on a Thursday box swaps their meal before Tuesday 18:00, but the meal they want is sold out for that week. Does the kitchen want the swap refused, or does the customer get the nearest available meal, and who decides which one that is?",
-  "a": "Never swap a meal into one that contains an allergen the subscription declares. If the only swap would, refuse the swap and tell the customer."
- },
- {
-  "persona": "declan",
-  "role": "kitchen-operations",
-  "q": "The packing report is due Monday 09:00. What exactly does the kitchen need in it, and how should it count a box that was skipped, paused, or swapped after the Tuesday or Thursday cutoff? For example, if a Thursday-box customer swaps meals on Wednesday, does the report show the original meal, the new one, or both, and does the swapped box still count toward the Thursday pack total?",
-  "a": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date."
- },
- {
-  "persona": "declan",
-  "role": "kitchen-operations",
-  "q": "Your last answer on the packing report only restated the cutoff times and didn't say what the report contains. Let's take one case: a Thursday-box customer swaps their meal on Wednesday, which is after the Tuesday 18:00 cutoff. Does the Monday 09:00 packing report show the original meal, the new meal, or both, and should that box count toward the Thursday pack total?",
-  "a": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date."
- },
- {
-  "persona": "declan",
-  "role": "kitchen-operations",
-  "q": "For the allergen rule, where does the kitchen get the list of each subscription's declared allergens, and when a meal's recipe changes (for example, a supplier swaps an ingredient), does the check use the recipe as it was on the cutoff date or as it is when the swap is requested?",
-  "a": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date."
- },
- {
-  "persona": "declan",
-  "role": "kitchen-operations",
-  "q": "Packing for Thursday boxes starts before the Tuesday 18:00 cutoff is reached in some weeks. If a Thursday-box customer asks to skip on Wednesday, after the kitchen has already packed that box, does the box still go out, and who stops it: the kitchen, the helpdesk, or whoever is on call?",
-  "a": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date."
- },
- {
-  "persona": "declan",
-  "role": "kitchen-operations",
-  "q": "A customer reports that an item in their Thursday box arrived spoiled or missing. Does the kitchen need to hear about it, and by what time, for it to affect the next packing run? For example, if the complaint comes in Wednesday at 10:00, should the kitchen replace the item in Thursday's box, or does the replacement wait until the following week's Tuesday cutoff?",
-  "a": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date."
- },
- {
-  "persona": "declan",
-  "role": "kitchen-operations",
-  "q": "A customer submits a skip at Tuesday 17:59, but the system only records it at 18:02 because of a delay. Which side of the Tuesday 18:00 cutoff does the skip fall on: the time the customer pressed the button or the time the system recorded it? And should the kitchen ever see a skip that was requested before cutoff but recorded after it?",
-  "a": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date."
- },
- {
-  "persona": "declan",
-  "role": "kitchen-operations",
-  "q": "When a meal runs out after packing has already started for that week, how does the kitchen tell the system? For example, if Thursday's chicken dish runs out on Wednesday afternoon, does someone set a stock count that the system reads, and who updates it if the count is wrong?",
-  "a": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date."
- },
- {
-  "persona": "declan",
-  "role": "kitchen-operations",
-  "q": "How does the kitchen measure a good week? For example, what number would you look at on Monday morning to know the box desk handled the weekend's changes correctly: boxes packed versus scheduled, swaps applied, or wrong boxes reported by customers?",
-  "a": "At 09:00: The packing list for Monday changed late twice this month."
- },
- {
-  "persona": "declan",
-  "role": "kitchen-operations",
-  "q": "Your last several answers repeated the same cutoff times, so I'll ask something narrower. You said the Monday packing list changed late twice this month. For example, if a box change is recorded at Monday 08:30, after the 09:00 packing report has been built, does the kitchen need the report regenerated, a phone call, or nothing at all, and who tells the kitchen when a late change happens?",
-  "a": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date."
- },
- {
-  "persona": "declan",
-  "role": "kitchen-operations",
-  "q": "For a spoiled or missing item, is the kitchen's replacement always like-for-like, and who in the kitchen signs off a replacement when the customer has sent no photo? For example, if a customer says their Thursday chicken arrived warm and there is no photo, does the kitchen replace it, and does someone check first?",
-  "a": "We pack three delivery days a week: Tuesday, Thursday and Saturday."
- },
- {
-  "persona": "aoife",
-  "role": "accounts",
-  "q": "Let's start with refunds. Which refund amounts need approval, and who approves each tier? For example, if a customer is owed a £40 refund for a missing box, who signs it off, and what changes for a £250 refund?",
-  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money."
- },
- {
-  "persona": "aoife",
-  "role": "accounts",
-  "q": "Thanks, that covers refunds for missing and spoiled items. Next: for a spoiled-item claim with a photo, what is the store-credit amount, and does it come from the meal's price before or after any discount, VAT, or delivery fee? For example, if a customer paid £30 for a meal that was £36 list price after a 20% promo, what credit do they get?",
-  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money."
- },
- {
-  "persona": "aoife",
-  "role": "accounts",
-  "q": "A spoiled-item claim arrives with a photo 3 days after delivery. Is there a time limit for sending the photo, and if so, what happens to a claim that is still missing its photo after that limit?",
-  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money."
- },
- {
-  "persona": "aoife",
-  "role": "accounts",
-  "q": "The payments service is in brownout. If a missing-item refund has been approved but the refund settlement webhook hasn't arrived yet, should the desk resubmit the refund, wait, or escalate to you? And if it resubmits and the original refund later settles too, what is the rule for avoiding a double refund to the card?",
-  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money."
- },
- {
-  "persona": "aoife",
-  "role": "accounts",
-  "q": "A customer's box had 3 meals, and the box total was £31.00 after a 15% promo. One meal was missing. Its share of the price works out to £10.3333. Do we round that to £10.33 or £10.34, and do we refund the meal's share of the discounted price or the list price? Please give the exact rule and its name if you have one.",
-  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money."
- },
- {
-  "persona": "aoife",
-  "role": "accounts",
-  "q": "Store credit for a spoiled meal: does it expire, and if so after how many days? For example, if a credit is issued on 1 March and not used, is it still valid on 1 July, and what happens to the balance if the customer cancels before using it?",
-  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money."
- },
- {
-  "persona": "aoife",
-  "role": "accounts",
-  "q": "A customer skips or cancels their box at Sunday 18:00, which is after the weekly payment run has been scheduled. Is the card already charged for that week's box? If so, what is the cutoff time for a full refund on a skip or cancel, and is there any cancellation fee?",
-  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money."
- },
- {
-  "persona": "aoife",
-  "role": "accounts",
-  "q": "Each week, what report or total does your team reconcile against the bank and card processor, and by what time does it need to be ready? For example, if the Monday 09:00 packing report shows 42 boxes but the card processor settles £1,180.50 for the week, which figure do you check first, and what difference would you escalate to a person?",
-  "a": "At 09:00: Refunds and store credit both went up this month in the accounts."
- },
- {
-  "persona": "aoife",
-  "role": "accounts",
-  "q": "Your last several replies all repeated the same sentence about missing and spoiled items, so I still don't have answers on the other topics. Please answer this one: the weekly payment run and the Sunday 18:00 cutoff are in Irish local time, and clocks go forward on 29 March 2026. Does the cutoff stay at 18:00 Irish local time after the change, or does it move to a fixed UTC time?",
-  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money."
- },
- {
-  "persona": "aoife",
-  "role": "accounts",
-  "q": "For a missing-item claim, is there a limit on how many days after delivery the customer can raise it? For example, if a box was delivered on Tuesday and the customer reports a missing meal the following Monday, is that claim accepted, and if not, what reply should the desk send?",
-  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money."
- },
- {
-  "persona": "aoife",
-  "role": "accounts",
-  "q": "Your replies have repeated the same sentence about missing and spoiled items, so I still have no answer on refund approval tiers, the photo deadline, store credit expiry, or the payment cutoff. Please answer only this: what is one thing a new accounts team member would most often get wrong about refunds or store credit, and what should they do instead?",
-  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money."
- },
- {
-  "persona": "aoife",
-  "role": "accounts",
-  "q": "Separation of duties: if a desk agent raises a missing-item refund of £40 and the same agent is also the person who would approve it, is that allowed, or must a different staff member approve it? If a different person must approve, who is that and what happens if they are off shift when the claim comes in?",
-  "a": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money."
- },
- {
-  "persona": "tomas",
-  "role": "account-manager",
-  "q": "Take a customer who writes in on Thursday at 16:30 asking to skip next week's box. What is the cutoff for a skip to take effect for that week, is it measured in Irish time, and what happens to the box if the request lands one minute after the cutoff?",
-  "a": "About twenty office customers order every week."
- },
- {
-  "persona": "tomas",
-  "role": "account-manager",
-  "q": "If a customer skips a box after their payment for that week has already been taken, do you refund the full amount, credit it to their account, or does it depend on how close to delivery the skip lands? Please give the exact timing, for example a skip on Friday versus Saturday night for a Tuesday delivery.",
-  "a": "About twenty office customers order every week."
  }
 ]

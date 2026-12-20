@@ -102,3 +102,12 @@ Before trusting this: read `deliveries/` for the versions that served each reque
   - 8ffd239 (1.1.0): the change build sent photo-backed spoiled card refunds for approval; now only office orders, missing items over €20 and general refund requests wait.
 - LK-1 went to #accounts for approval before the first hotfix.
 - Fixed in the harness after this, in 05f8ac1 (tested offline only): the remembered transcript accumulates across runs instead of being replaced, and the mold writer is told that remembered defaults are guesses a person's answer overrides.
+
+## Live run findings (larkspur-pantry, run 01a291a5-a2f2-72a7-b1c2-23168bdaaa55, 2026-12-20)
+
+- Everyone was interviewed (30 answers). One rejected question was asked again in a shorter form. The mold had Aoife's refund rules right without a hotfix (M17, M18, D10), and 1.1.0 implemented the change correctly with no hotfix.
+- **Two 1.0.0 hotfixes were made by hand outside the gate.** They sit in the product repo after the released commit, so the live 1.0.0 code differs from its RELEASES.md commit:
+  - e45e67a: a line named only "meal" was refunded together with the specific meal. LK-1 was refunded twice, overpaid by €12.50.
+  - 9c86d77: photo-backed store credit was sent for approval; it is now issued directly, as in the runs that scored 83 and 86.
+- Every release in every run is `failed-open`: the gate never passed all checks, and each build was released with its known failures listed in RELEASES.md.
+- The Halden Trail product repo was not made by the harness: the interim Halden run was hand-coded.

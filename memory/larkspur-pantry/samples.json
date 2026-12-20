@@ -38,6 +38,19 @@
   {
    "merged_into": "",
    "replies": 1,
+   "text": "One meal was missing from my box.",
+   "ticket": {
+    "kind": "missing-item",
+    "text": "",
+    "status": "open",
+    "customer": "cust-LR2",
+    "order_id": "LRO-2"
+   },
+   "ticket_id": "LR-2"
+  },
+  {
+   "merged_into": "",
+   "replies": 1,
    "text": "One meal (the chicken tagine) was missing from my box LKO-1. 12.50 please.",
    "ticket": {
     "id": "LK-1",
@@ -88,6 +101,16 @@
     "gift_card": false,
     "final_sale": false,
     "delivered_at": "2026-03-02T10:00"
+   }
+  },
+  {
+   "order": {
+    "tz": "Europe/Dublin",
+    "total": 2974,
+    "customer": "cust-LR2",
+    "gift_card": false,
+    "final_sale": false,
+    "delivered_at": "2026-03-03T10:00"
    }
   },
   {
@@ -150,6 +173,13 @@
    "paid": 2237,
    "refunded": 0,
    "remaining": 2237
+  },
+  {
+   "credited": 0,
+   "order_id": "LRO-2",
+   "paid": 2974,
+   "refunded": 0,
+   "remaining": 2974
   },
   {
    "credited": 0,
