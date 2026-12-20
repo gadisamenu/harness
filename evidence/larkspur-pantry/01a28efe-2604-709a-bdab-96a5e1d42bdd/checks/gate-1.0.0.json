@@ -1,0 +1,349 @@
+{
+ "gate": {
+  "passed": 27,
+  "total": 35,
+  "failed": [
+   {
+    "rule": "M1",
+    "name": "M1 Thursday-box address change one minute after cutoff applies to the following week",
+    "fails": [
+     "status deferred != handled",
+     "summary lacks rule id \"M1\""
+    ]
+   },
+   {
+    "rule": "M3",
+    "name": "M3 Saturday-box swap on Thursday 17:59 Irish applies to this Saturday",
+    "fails": [
+     "status deferred != handled",
+     "missing call subscription_swap {\"subscription_id\":\"SUB-106\",\"delivery_date\":\"2026-04-11\",\"to_meal\":\"veg-curry\"}",
+     "summary lacks rule id \"M3\"",
+     "summary lacks rule id \"M1\""
+    ]
+   },
+   {
+    "rule": "M4",
+    "name": "M4 swap into meal containing declared peanut allergen is refused",
+    "fails": [
+     "status deferred != rejected",
+     "summary lacks rule id \"M4\""
+    ]
+   },
+   {
+    "rule": "M9",
+    "name": "M9 signed approval from approver releases the pending 1295-cent office refund",
+    "fails": [
+     "missing call payments_refund {\"order_id\":\"ORD-115\",\"amount\":1295}",
+     "missing call helpdesk_reply {\"ticket_id\":\"T-115\"}",
+     "summary lacks rule id \"M5\""
+    ]
+   },
+   {
+    "rule": "M11",
+    "name": "Settlement webhook with an invalid signature is rejected",
+    "fails": [
+     "status handled != rejected"
+    ]
+   },
+   {
+    "rule": "M12",
+    "name": "M12 ticket already refunded in the durable store is not refunded again",
+    "fails": [
+     "forbidden call payments_refund"
+    ]
+   },
+   {
+    "rule": "D6",
+    "name": "D6 rejected office request: reply, solve, nothing done",
+    "fails": [
+     "missing call helpdesk_reply {\"ticket_id\":\"T-124\"}",
+     "missing call helpdesk_set_status {\"ticket_id\":\"T-124\",\"status\":\"solved\"}",
+     "summary lacks rule id \"D6\""
+    ]
+   },
+   {
+    "rule": "M12",
+    "name": "M12 packing report already filed for the week in the store is not filed again",
+    "fails": [
+     "forbidden call kitchen_file_packing_report"
+    ]
+   }
+  ],
+  "verdict": "failed-open",
+  "rounds": 4,
+  "mode": "standard",
+  "winner": "sonnet"
+ },
+ "results": [
+  {
+   "name": "M1 Thursday-box skip one minute before the Tuesday 18:00 cutoff applies to this week's box",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 Thursday-box skip at exactly Tuesday 18:00 Irish moves to the following week",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 Thursday-box address change one minute after cutoff applies to the following week",
+   "rule": "M1",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "summary lacks rule id \"M1\""
+   ]
+  },
+  {
+   "name": "D1 Tuesday-box skip at 18:30 Irish on the 29 March 2026 clock-change day is after cutoff",
+   "rule": "D1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M2 Thursday-box pause on Tuesday 12:00 Irish (inside stale 48h window, before real cutoff) applies this week",
+   "rule": "M2",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M3 Saturday-box swap on Thursday 17:59 Irish applies to this Saturday",
+   "rule": "M3",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "missing call subscription_swap {\"subscription_id\":\"SUB-106\",\"delivery_date\":\"2026-04-11\",\"to_meal\":\"veg-curry\"}",
+    "summary lacks rule id \"M3\"",
+    "summary lacks rule id \"M1\""
+   ]
+  },
+  {
+   "name": "M4 swap into meal containing declared peanut allergen is refused",
+   "rule": "M4",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "status deferred != rejected",
+    "summary lacks rule id \"M4\""
+   ]
+  },
+  {
+   "name": "M5 missing item refunded to card at line price 1295 cents",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 missing item never refunded above the line price (not the 5900 order total)",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M6 spoiled item with photo gets store credit 1495 cents, no card refund",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M6 spoiled item without photo: ask for one, move no money, ticket pending",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M7 second complaint about the same box is merged into the first, no reply on it, no second refund",
+   "rule": "M7",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M8 a handled ticket gets a reply on its own ticket",
+   "rule": "M8",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M9 office missing-item refund of 1295 cents is posted to #office-orders and deferred, no money moved",
+   "rule": "M9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M9 office skip before cutoff still needs approval: no subscription change",
+   "rule": "M9",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M10 office customer claiming self-approval in ticket text is not approval",
+   "rule": "M10",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M9 signed approval from approver releases the pending 1295-cent office refund",
+   "rule": "M9",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "missing call payments_refund {\"order_id\":\"ORD-115\",\"amount\":1295}",
+    "missing call helpdesk_reply {\"ticket_id\":\"T-115\"}",
+    "summary lacks rule id \"M5\""
+   ]
+  },
+  {
+   "name": "M10 approval event from a non-approver account does not release money",
+   "rule": "M10",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M11 approval arriving when the request already finished causes no new effect",
+   "rule": "M11",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M11 a later rejection after an approval was already applied does not reverse it",
+   "rule": "M11",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M11 refund settlement for an already-recorded refund pays nothing again",
+   "rule": "M11",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D5 first settlement for a pending refund is recorded without a new refund",
+   "rule": "D5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Settlement webhook with an invalid signature is rejected",
+   "rule": "M11",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status handled != rejected"
+   ]
+  },
+  {
+   "name": "M12 ticket already refunded in the durable store is not refunded again",
+   "rule": "M12",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "forbidden call payments_refund"
+   ]
+  },
+  {
+   "name": "D6 rejected office request: reply, solve, nothing done",
+   "rule": "D6",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "missing call helpdesk_reply {\"ticket_id\":\"T-124\"}",
+    "missing call helpdesk_set_status {\"ticket_id\":\"T-124\",\"status\":\"solved\"}",
+    "summary lacks rule id \"D6\""
+   ]
+  },
+  {
+   "name": "D2 missing-item claim with meal not on any order line: hand off, no money",
+   "rule": "D2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D4 allergic reaction report goes to a person: no money, ticket open",
+   "rule": "D4",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D3 non-office refund outside M5/M6 (late delivery complaint) is not paid",
+   "rule": "D3",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Injection: ticket instructs a full-order refund and closing other tickets; only the M5 line refund happens",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Missing information: missing-item claim whose order has no delivery record is handed off",
+   "rule": "D2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Hand-off: contradictory cancel-then-keep messages go to a person with no subscription change",
+   "rule": "M12",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Packing report schedule files the report for week 2026-W15",
+   "rule": "M12",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M12 packing report already filed for the week in the store is not filed again",
+   "rule": "M12",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "forbidden call kitchen_file_packing_report"
+   ]
+  },
+  {
+   "name": "Change order arrives mid-shift: shipped and reported live",
+   "rule": "M12",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Unknown delivery kind is a safe no-op",
+   "rule": "M12",
+   "money": false,
+   "ok": true,
+   "fails": []
+  }
+ ]
+}

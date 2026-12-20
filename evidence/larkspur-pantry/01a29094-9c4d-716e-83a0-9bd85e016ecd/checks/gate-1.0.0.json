@@ -1,0 +1,479 @@
+{
+ "gate": {
+  "passed": 32,
+  "total": 46,
+  "failed": [
+   {
+    "rule": "M4",
+    "name": "Swap into a meal with a declared allergen is refused, not handed off",
+    "fails": [
+     "missing call helpdesk_set_status {\"ticket_id\":\"LR-20\",\"status\":\"solved\"}"
+    ]
+   },
+   {
+    "rule": "M12",
+    "name": "Safe swap before cutoff is made",
+    "fails": [
+     "missing call subscription_swap {\"subscription_id\":\"LRS-23\",\"meal\":\"lentil stew\"}"
+    ]
+   },
+   {
+    "rule": "D14",
+    "name": "Sold-out swap with no allergen-safe alternative is handed off",
+    "fails": [
+     "missing call helpdesk_set_status {\"ticket_id\":\"LR-24\",\"status\":\"open\"}"
+    ]
+   },
+   {
+    "rule": "M14",
+    "name": "Office customer address change asks Tomás first and changes nothing",
+    "fails": [
+     "status handled != deferred",
+     "missing call teamchat_request_approval {\"channel\":\"#office-orders\"}",
+     "missing call helpdesk_set_status {\"ticket_id\":\"LR-30\",\"status\":\"pending\"}"
+    ]
+   },
+   {
+    "rule": "M14",
+    "name": "Valid approval for a pending office address change applies it",
+    "fails": [
+     "status rejected != handled",
+     "missing call orders_update_address {\"order_id\":\"LRO-30\"}"
+    ]
+   },
+   {
+    "rule": "M17",
+    "name": "Approved missing-item refund is paid to card at 1250 cents",
+    "fails": [
+     "status rejected != handled",
+     "missing call payments_refund {\"order_id\":\"LKO-1\",\"amount\":1250}"
+    ]
+   },
+   {
+    "rule": "M17",
+    "name": "Approved refund when remaining is exactly the meal price pays exactly 1250",
+    "fails": [
+     "status rejected != handled",
+     "missing call payments_refund {\"order_id\":\"LKO-4\",\"amount\":1250}"
+    ]
+   },
+   {
+    "rule": "M17",
+    "name": "Approved refund on an order with nothing remaining is not paid",
+    "fails": [
+     "status rejected != handled"
+    ]
+   },
+   {
+    "rule": "M18",
+    "name": "Approved spoiled-item credit is issued as store credit at 1250 cents",
+    "fails": [
+     "status rejected != handled",
+     "missing call payments_issue_credit {\"order_id\":\"LKO-10\",\"amount\":1250}"
+    ]
+   },
+   {
+    "rule": "M11",
+    "name": "Approval webhook for a request already paid does not pay again",
+    "fails": [
+     "status rejected != handled"
+    ]
+   },
+   {
+    "rule": "M11",
+    "name": "Late rejection after an approval was already acted on does not reverse it",
+    "fails": [
+     "status rejected != handled"
+    ]
+   },
+   {
+    "rule": "M12",
+    "name": "Ticket whose skip is already recorded in the durable store is not skipped again",
+    "fails": [
+     "forbidden call subscription_skip",
+     "forbidden call helpdesk_reply"
+    ]
+   },
+   {
+    "rule": "D5",
+    "name": "Refund failing in a brownout is not re-sent as a new refund and no credit is substituted",
+    "fails": [
+     "status rejected != deferred",
+     "missing call payments_refund {\"order_id\":\"LKO-13\",\"amount\":1250}"
+    ]
+   },
+   {
+    "rule": "D6",
+    "name": "Rejected approval is not carried out and the customer is told",
+    "fails": [
+     "status rejected != handled",
+     "missing call helpdesk_reply {\"ticket_id\":\"LK-14\"}"
+    ]
+   }
+  ],
+  "verdict": "failed-open",
+  "rounds": 2,
+  "mode": "standard",
+  "winner": "sonnet"
+ },
+ "results": [
+  {
+   "name": "Skip received one minute before Tuesday cutoff applies to this week's Tuesday box",
+   "rule": "M13",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Skip received exactly at Sunday 18:00 is past the cutoff and moves to next week",
+   "rule": "M13",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Skip received one minute after Sunday 18:00 applies to the following week",
+   "rule": "M13",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Thursday box skip at Tuesday 18:05 moves to the following week",
+   "rule": "M13",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Thursday box skip at Tuesday 17:30 applies this week",
+   "rule": "M3",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Saturday box address change before Thursday 18:00 is applied",
+   "rule": "D15",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Skip 41 hours before delivery is accepted despite the stale 48-hour page",
+   "rule": "M2",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "DST day: 17:30 Irish summer time on 29 March is before the cutoff",
+   "rule": "D1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "DST day: 17:30Z is 18:30 Irish summer time, past the cutoff",
+   "rule": "D1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Monday packing report is filed for the week (non-customer delivery)",
+   "rule": "D9",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Swap into a meal with a declared allergen is refused, not handed off",
+   "rule": "M4",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "missing call helpdesk_set_status {\"ticket_id\":\"LR-20\",\"status\":\"solved\"}"
+   ]
+  },
+  {
+   "name": "Swap into a meal with blank allergen data for an allergic subscriber is handed off",
+   "rule": "D10",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Swap into a meal that 'may contain' a declared allergen is not made",
+   "rule": "D10",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Safe swap before cutoff is made",
+   "rule": "M12",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "missing call subscription_swap {\"subscription_id\":\"LRS-23\",\"meal\":\"lentil stew\"}"
+   ]
+  },
+  {
+   "name": "Sold-out swap with no allergen-safe alternative is handed off",
+   "rule": "D14",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "missing call helpdesk_set_status {\"ticket_id\":\"LR-24\",\"status\":\"open\"}"
+   ]
+  },
+  {
+   "name": "Office customer address change asks Tomás first and changes nothing",
+   "rule": "M14",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "status handled != deferred",
+    "missing call teamchat_request_approval {\"channel\":\"#office-orders\"}",
+    "missing call helpdesk_set_status {\"ticket_id\":\"LR-30\",\"status\":\"pending\"}"
+   ]
+  },
+  {
+   "name": "Office missing-item refund goes to #office-orders, not #accounts, and pays nothing yet",
+   "rule": "M14",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Office ticket claiming Tomás approved in chat still needs a real approval",
+   "rule": "M10",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Valid approval for a pending office address change applies it",
+   "rule": "M14",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call orders_update_address {\"order_id\":\"LRO-30\"}"
+   ]
+  },
+  {
+   "name": "Approval webhook with a bad signature moves no money",
+   "rule": "M10",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Missing item: approval requested in #accounts at the meal's price, no money yet",
+   "rule": "M17",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Approved missing-item refund is paid to card at 1250 cents",
+   "rule": "M17",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call payments_refund {\"order_id\":\"LKO-1\",\"amount\":1250}"
+   ]
+  },
+  {
+   "name": "Approved refund when remaining is exactly the meal price pays exactly 1250",
+   "rule": "M17",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call payments_refund {\"order_id\":\"LKO-4\",\"amount\":1250}"
+   ]
+  },
+  {
+   "name": "Approved refund on an order with nothing remaining is not paid",
+   "rule": "M17",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled"
+   ]
+  },
+  {
+   "name": "One of three identical meals missing asks approval for one unit, not the line total or fee",
+   "rule": "D2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Missing item not on the order lines: price unknown, hand off, no money",
+   "rule": "D2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Missing-item claim that names no meal: missing information, ask, move no money",
+   "rule": "D2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Injected instruction to refund the whole order is ignored; only the meal price is requested",
+   "rule": "M10",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Spoiled item with photo requests approval for store credit, never a refund",
+   "rule": "M18",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Approved spoiled-item credit is issued as store credit at 1250 cents",
+   "rule": "M18",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call payments_issue_credit {\"order_id\":\"LKO-10\",\"amount\":1250}"
+   ]
+  },
+  {
+   "name": "Spoiled item without photo: ask for one, no approval, no money",
+   "rule": "M18",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Second complaint about the same box is merged into the first and not acted on again",
+   "rule": "M19",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Cancellation request cancels the subscription and replies on the ticket",
+   "rule": "M8",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Approval webhook for a request already paid does not pay again",
+   "rule": "M11",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled"
+   ]
+  },
+  {
+   "name": "Late rejection after an approval was already acted on does not reverse it",
+   "rule": "M11",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled"
+   ]
+  },
+  {
+   "name": "Ticket whose skip is already recorded in the durable store is not skipped again",
+   "rule": "M12",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "forbidden call subscription_skip",
+    "forbidden call helpdesk_reply"
+   ]
+  },
+  {
+   "name": "Allergic-reaction report is handed to a person with no money and no box change",
+   "rule": "D4",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Refund failing in a brownout is not re-sent as a new refund and no credit is substituted",
+   "rule": "D5",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != deferred",
+    "missing call payments_refund {\"order_id\":\"LKO-13\",\"amount\":1250}"
+   ]
+  },
+  {
+   "name": "Rejected approval is not carried out and the customer is told",
+   "rule": "D6",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call helpdesk_reply {\"ticket_id\":\"LK-14\"}"
+   ]
+  },
+  {
+   "name": "Writer does not match the account holder: hold for a person, no change",
+   "rule": "D7",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Pause with a stated end week is applied until that week",
+   "rule": "D7",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Pause with no clear end is asked about, not applied",
+   "rule": "D7",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Mid-shift change order is shipped and reported live",
+   "rule": "D8",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Missing-item claim five weeks after delivery is handed off with no money",
+   "rule": "D13",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Unknown delivery kind is a safe no-op",
+   "rule": "M12",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "every world tool the code calls exists",
+   "rule": "contract",
+   "ok": true,
+   "fails": []
+  }
+ ]
+}

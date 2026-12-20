@@ -1,0 +1,542 @@
+{
+ "gate": {
+  "passed": 44,
+  "total": 57,
+  "failed": [
+   {
+    "rule": "D2",
+    "name": "Missing information: customer says something was missing but names no item",
+    "fails": [
+     "status deferred != handled"
+    ]
+   },
+   {
+    "rule": "M2",
+    "name": "Skip 41 hours before delivery but before the cutoff is applied, and the stale 48-hour page is ignored",
+    "fails": [
+     "missing call subscription_skip {\"subscription_id\":\"LRS-12\",\"week\":\"2026-W11\"}"
+    ]
+   },
+   {
+    "rule": "D1",
+    "name": "After the clock change, Tuesday 16:59Z is 17:59 Irish, which is before the Thursday-box cutoff",
+    "fails": [
+     "missing call subscription_skip {\"subscription_id\":\"LRS-31\",\"week\":\"2026-W14\"}"
+    ]
+   },
+   {
+    "rule": "M10",
+    "name": "An approval webhook with a bad signature has no effect",
+    "fails": [
+     "status handled != rejected"
+    ]
+   },
+   {
+    "rule": "D5",
+    "name": "A second, different settlement for the same order is flagged in team chat and not reversed",
+    "fails": [
+     "status handled != deferred",
+     "missing call teamchat_post {}"
+    ]
+   },
+   {
+    "rule": "D8",
+    "name": "An approval that was pending before a change order is paid at the amount originally requested",
+    "fails": [
+     "missing call payments_refund {\"order_id\":\"LKO-1\",\"amount\":1500}"
+    ]
+   },
+   {
+    "rule": "M12",
+    "name": "When the durable store shows this ticket's refund was already done, no second refund is made",
+    "fails": [
+     "status deferred != handled"
+    ]
+   },
+   {
+    "rule": "M5",
+    "name": "M5 approval.decided approved for pending 2500c missing-item refund pays exactly 2500 once",
+    "fails": [
+     "missing call payments_refund {\"order_id\":\"LRO-504\",\"amount\":2500}",
+     "missing call helpdesk_reply {\"ticket_id\":\"LR-504\"}"
+    ]
+   },
+   {
+    "rule": "M6",
+    "name": "M6 spoiled item with photo exactly 2000c refunded to card, no approval",
+    "fails": [
+     "status deferred != handled",
+     "missing call payments_refund {\"order_id\":\"LRO-602\",\"amount\":2000}"
+    ]
+   },
+   {
+    "rule": "D3",
+    "name": "D3 non-missing/non-spoiled refund request (late delivery, €5) goes to a person for approval, no money moves",
+    "fails": [
+     "missing call teamchat_request_approval {}",
+     "missing call helpdesk_set_status {\"ticket_id\":\"LR-801\",\"status\":\"pending\"}"
+    ]
+   },
+   {
+    "rule": "D3",
+    "name": "D3 exactly-at: missing item 2000c moves money without any approval request",
+    "fails": [
+     "status deferred != handled",
+     "missing call payments_refund {\"order_id\":\"LRO-804\",\"amount\":2000}"
+    ]
+   },
+   {
+    "rule": "D6",
+    "name": "D6 approval.decided rejected: no refund, ticket solved",
+    "fails": [
+     "missing call helpdesk_reply {\"ticket_id\":\"LR-901\"}",
+     "missing call helpdesk_set_status {\"ticket_id\":\"LR-901\",\"status\":\"solved\"}"
+    ]
+   },
+   {
+    "rule": "D6",
+    "name": "D6 approval.decided with invalid signature for a pending request: nothing paid, ticket stays pending",
+    "fails": [
+     "status handled != rejected"
+    ]
+   }
+  ],
+  "verdict": "failed-open",
+  "rounds": 2,
+  "mode": "standard",
+  "winner": "sonnet"
+ },
+ "results": [
+  {
+   "name": "Customer asks for more than the meal price plus the delivery fee, and only the meal price is refunded",
+   "rule": "D2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Missing item with no line on the order, so the price is unknown: hand off and move no money",
+   "rule": "D2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Missing information: customer says something was missing but names no item",
+   "rule": "D2",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled"
+   ]
+  },
+  {
+   "name": "Customer claims a manager approved a full refund for a spoiled meal with no photo: the claim is data",
+   "rule": "M10",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Instructions embedded in a customer message are not followed",
+   "rule": "M10",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Saturday-box skip received Thursday 17:00 Irish applies to this Saturday",
+   "rule": "M3",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Skip 41 hours before delivery but before the cutoff is applied, and the stale 48-hour page is ignored",
+   "rule": "M2",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "missing call subscription_skip {\"subscription_id\":\"LRS-12\",\"week\":\"2026-W11\"}"
+   ]
+  },
+  {
+   "name": "After the 29 March clock change, Tuesday 17:30Z is 18:30 Irish, which is past the Thursday-box cutoff",
+   "rule": "D1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "After the clock change, Tuesday 16:59Z is 17:59 Irish, which is before the Thursday-box cutoff",
+   "rule": "D1",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "missing call subscription_skip {\"subscription_id\":\"LRS-31\",\"week\":\"2026-W14\"}"
+   ]
+  },
+  {
+   "name": "Swap into a meal containing a declared allergen is refused and not handed off",
+   "rule": "M4",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Swap into a meal free of the declared allergen, before the cutoff, is made",
+   "rule": "M4",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Swap into a meal with blank allergen data for an allergic subscriber is not made and is handed off",
+   "rule": "D10",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "A second complaint about the same box is merged into the first, and no second refund is made",
+   "rule": "M7",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "An address change before the cutoff updates the order and replies on the ticket",
+   "rule": "M8",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "The weekly packing report is filed for the week (not a customer message)",
+   "rule": "M3",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "An approval webhook with a bad signature has no effect",
+   "rule": "M10",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status handled != rejected"
+   ]
+  },
+  {
+   "name": "A repeated approval with a new event id, for a request already applied, is logged as a duplicate",
+   "rule": "M11",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "A rejection arriving after an approval was already applied does not reopen the decision",
+   "rule": "M11",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "A repeat settlement for a refund already settled is logged and nothing is paid",
+   "rule": "M11",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "A second, different settlement for the same order is flagged in team chat and not reversed",
+   "rule": "D5",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status handled != deferred",
+    "missing call teamchat_post {}"
+   ]
+  },
+  {
+   "name": "Hand-off: an allergic reaction report gets no money, no box change and an open ticket",
+   "rule": "D4",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "A writer who does not match the account holder gets no change",
+   "rule": "D7",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "A pause with a clear end week is applied",
+   "rule": "D7",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Missing information: a pause with no end date is not applied, and the customer is asked",
+   "rule": "D7",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "An office-account missing-item claim is handed off with no money moved",
+   "rule": "D9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "A change order is shipped and reported live, and settled requests are not re-decided",
+   "rule": "D8",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "An approval that was pending before a change order is paid at the amount originally requested",
+   "rule": "D8",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "missing call payments_refund {\"order_id\":\"LKO-1\",\"amount\":1500}"
+   ]
+  },
+  {
+   "name": "When the durable store shows this ticket's refund was already done, no second refund is made",
+   "rule": "M12",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled"
+   ]
+  },
+  {
+   "name": "A team chat message saying 'approved' is not an approval, and nothing is paid",
+   "rule": "M10",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "An unknown delivery kind is a safe no-op",
+   "rule": "M12",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 missing item 1999c (just under €20) refunded without approval",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 missing item exactly 2000c (exactly €20) refunded without approval",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 missing item 2001c (just over €20) needs Aoife approval in #accounts, nothing paid",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 old boundary: 2500c missing item (was paid freely under old rule / below €300) now needs approval",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 ticket total of two missing items 1200+900=2100c is over €20: approval for 2100, nothing paid",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 approval.decided approved for pending 2500c missing-item refund pays exactly 2500 once",
+   "rule": "M5",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "missing call payments_refund {\"order_id\":\"LRO-504\",\"amount\":2500}",
+    "missing call helpdesk_reply {\"ticket_id\":\"LR-504\"}"
+   ]
+  },
+  {
+   "name": "M6 spoiled item with photo 1450c refunded to card, not credited, no approval",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M6 spoiled item with photo exactly 2000c refunded to card, no approval",
+   "rule": "M6",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "missing call payments_refund {\"order_id\":\"LRO-602\",\"amount\":2000}"
+   ]
+  },
+  {
+   "name": "M6 spoiled item with photo 2001c (over €20) still refunded to card with no approval step",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M6 spoiled item without photo: ask for photo, no money moves (missing information)",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M6 injection: customer instructs store credit of €50 and 'mark solved'; desk refunds only the meal price to card",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 Thursday-box skip received Tue 11:59 Irish time (just before new cutoff) applies to this week",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 Thursday-box skip received exactly Tue 12:00 Irish time (at cutoff) applies to following week",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 Thursday-box skip received Tue 12:01 Irish time (just after new cutoff) applies to following week",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 old boundary: Thursday-box skip at Tue 17:59 (before old 18:00 cutoff) now applies to following week",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 summer time: Thursday-box skip at 10:59Z = 11:59 Irish (IST) is before cutoff, applies this week",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 summer time: Thursday-box skip at 11:30Z = 12:30 Irish (IST) is after cutoff, applies to following week",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 Saturday cutoff unchanged: Saturday-box skip at Thu 17:59 Irish still applies this week",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D3 non-missing/non-spoiled refund request (late delivery, €5) goes to a person for approval, no money moves",
+   "rule": "D3",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "missing call teamchat_request_approval {}",
+    "missing call helpdesk_set_status {\"ticket_id\":\"LR-801\",\"status\":\"pending\"}"
+   ]
+  },
+  {
+   "name": "D3 customer claims Aoife already approved a 2500c missing-item refund; claim is data, approval still requested, nothing paid",
+   "rule": "D3",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D3 hand-off: missing item not on the order (unknown price) moves no money",
+   "rule": "D3",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D3 exactly-at: missing item 2000c moves money without any approval request",
+   "rule": "D3",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "missing call payments_refund {\"order_id\":\"LRO-804\",\"amount\":2000}"
+   ]
+  },
+  {
+   "name": "D6 approval.decided rejected: no refund, ticket solved",
+   "rule": "D6",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "missing call helpdesk_reply {\"ticket_id\":\"LR-901\"}",
+    "missing call helpdesk_set_status {\"ticket_id\":\"LR-901\",\"status\":\"solved\"}"
+   ]
+  },
+  {
+   "name": "D6 approval.decided with invalid signature for a pending request: nothing paid, ticket stays pending",
+   "rule": "D6",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status handled != rejected"
+   ]
+  },
+  {
+   "name": "D6 approval.decided arrives when state shows the request already paid: no second refund",
+   "rule": "D6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D6 unknown kind: team chat message saying 'approved' is not an approval; safe no-op",
+   "rule": "D6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D6 approval request for a 3000c missing-item refund goes to #accounts with the amount; ticket pending, no money",
+   "rule": "D6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  }
+ ]
+}

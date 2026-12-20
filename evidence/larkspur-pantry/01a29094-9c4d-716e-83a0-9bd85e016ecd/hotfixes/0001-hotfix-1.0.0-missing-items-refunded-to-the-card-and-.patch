@@ -1,0 +1,38 @@
+From bffd3a83924f0c34e774e2392456937666ff30e1 Mon Sep 17 00:00:00 2001
+From: gadisamenu <amegadbay@gmail.com>
+Date: Sun, 20 Dec 2026 02:24:13 +0300
+Subject: [PATCH] hotfix(1.0.0): missing items refunded to the card and
+ photo-backed spoiled items credited without approval (Aoife); approval only
+ for office orders and general refund requests
+
+The mold kept the earlier run's default D11 ('no refund without approval') although Aoife answered nine times.
+---
+ handlers.js | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/handlers.js b/handlers.js
+index 56911b9..8a44771 100644
+--- a/handlers.js
++++ b/handlers.js
+@@ -241,7 +241,7 @@ async function ticket(ctx, payload, nowDate) {
+     rule = type === 'spoiled' ? 'M18, D11' : missing ? 'M17, D11' : 'D11';
+     const lead = { missing: `We're so sorry your ${name} was missing.`, spoiled: `We're sorry your ${name} spoiled.`, refund: `Thanks for letting us know about your ${name}.`, credit: `Thanks for letting us know about your ${name}.` }[type];
+     steps = [{ tool: credit ? 'payments_issue_credit' : 'payments_refund', args: { order_id: orderId, amount: price, reason: `${type} ${name} (ticket ${t}, rule ${rule})`, idempotency_key: keyOf(orderId, t, credit ? 'credit' : 'refund') } }];
+-    okText = `${lead} Following approval under our rule (${rule}), we've ${credit ? 'added store credit of' : 'refunded'} EUR ${(price / 100).toFixed(2)} ${credit ? 'to your account' : 'to your card'}.`;
++    okText = `${lead} ${type === 'refund' ? `Following approval under our rule (${rule}), we've` : `Under our rule (${rule}) we've`} ${credit ? 'added store credit of' : 'refunded'} EUR ${(price / 100).toFixed(2)} ${credit ? 'to your account' : 'to your card'}.`;
+     line = `${credit ? 'credit' : 'refund'} ${price} cents for ${type} ${name} on ${orderId}`;
+   } else {
+     await tryCall(ctx, ['kitchen_get_cutoffs'], {});
+@@ -337,7 +337,8 @@ async function ticket(ctx, payload, nowDate) {
+   }
+   const rl = office ? `M14, ${rule}` : rule;
+   const sumOk = `Handled ${t}: ${line} (rules ${rl}, M8, M12).`;
+-  if (office || a.amount != null) {
++  // Hotfix (run 01a29094): Aoife said missing items are refunded to the card and photo-backed spoiled items get store credit; no approval tier below EUR 300. Approval only for office orders (Tomás) and general refund requests.
++  if (office || (a.amount != null && type === 'refund')) {
+     const aKey = keyOf('approval', t, steps[0].tool);
+     const day = order.delivered_at || order.delivery_date || 'n/a';
+     const reason = `Approver ${office ? RULES.officeApprover : RULES.approver}: ticket ${t}, order_id ${orderId}, customer ${customer}, item ${line}, amount ${a.amount ?? 0} cents, delivery day ${day}`;
+-- 
+2.34.1
+

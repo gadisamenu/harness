@@ -1,0 +1,6 @@
+984d61d586abbdd23e76747d58d76485ed8a65a8 2026-12-20T07:13:53+03:00 delivery-harness <harness@localhost> issue #1: Build larkspur-pantry from mold
+07165616e10230c3cb6fbfad44440c14b0103164 2026-12-20T07:24:14+03:00 delivery-harness <harness@localhost> change: larkspur-pantry 1.0.0
+e45e67a603bcea78d3ad79d66961bee3aa8ecf57 2026-12-20T07:26:01+03:00 gadisamenu <amegadbay@gmail.com> hotfix(1.0.0): a line named only 'meal'/'item' is refunded only when no specific line matched (LK-1 was refunded for the tagine and for a generic 'meal' line)
+9c86d77c394476bdaaf18cc8bb501434593ef667 2026-12-20T07:26:19+03:00 gadisamenu <amegadbay@gmail.com> hotfix(1.0.0): photo-backed store credit is issued directly; only office orders wait for approval
+47cd54494592f67fbc4001c4f853c2e9bc9dbab8 2026-12-20T07:41:51+03:00 delivery-harness <harness@localhost> issue #2: Change order: Two changes from now: refunds for missing items over €20 nee
+5dc7bf4d0d40c9e96d67c7cbbf71a9777535997c 2026-12-20T07:46:25+03:00 delivery-harness <harness@localhost> change: larkspur-pantry 1.1.0

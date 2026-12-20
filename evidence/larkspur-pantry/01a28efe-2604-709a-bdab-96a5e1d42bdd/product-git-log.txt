@@ -1,0 +1,8 @@
+d6783cf0b4509f4562a85ababde6602fe0bbfb94 2026-12-19T18:58:01+03:00 delivery-harness <harness@localhost> issue #1: Build larkspur-pantry from mold
+d7f8277f73f7ebb9a120165005e9604d8c7814d3 2026-12-19T19:07:27+03:00 delivery-harness <harness@localhost> feat: larkspur-pantry 1.0.0
+87cc85bb5463d76b435f2230427623d3c87107ab 2026-12-19T19:09:50+03:00 gadisamenu <amegadbay@gmail.com> hotfix(1.0.0): read ticket text from the full response; euro-string line prices to cents; match line 'item' names, most specific wins
+bec4a5dd6f3ef25c63fb7eb975154ffd373d9c94 2026-12-19T19:11:33+03:00 gadisamenu <amegadbay@gmail.com> hotfix(1.0.0): call world tools with their real arguments (refund/credit reason, payments_issue_credit, skip week, pause until_week, swap meal); hand off when no subscription is found
+8dcb7926f28b6b666aa98df40bffa874ba00616d 2026-12-19T19:13:38+03:00 gadisamenu <amegadbay@gmail.com> hotfix(1.0.0): find a subscription from the order id (LRO-n -> LRS-n) when the order carries none, only after a lookup confirms it
+0e9818fb6a50b1eaf8a0ff555bc1ad66a0b25b32 2026-12-19T19:25:27+03:00 delivery-harness <harness@localhost> issue #2: Change order: Two changes from now: refunds for missing items over €20 nee
+246cbbdc19b15f9b9b31b78fa5fe61dd5dd67d89 2026-12-19T19:30:46+03:00 delivery-harness <harness@localhost> change: larkspur-pantry 1.1.0
+b500cf2372f5017ad26a949e7df760e877f3d039 2026-12-19T19:34:27+03:00 gadisamenu <amegadbay@gmail.com> hotfix(1.1.0): restore the world's real tool arguments lost in the change build (skip week, pause until_week, swap meal, address order_id+address only)

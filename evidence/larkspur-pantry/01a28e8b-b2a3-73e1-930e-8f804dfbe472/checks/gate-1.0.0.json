@@ -1,0 +1,499 @@
+{
+ "gate": {
+  "passed": 37,
+  "total": 49,
+  "failed": [
+   {
+    "rule": "M1",
+    "name": "M1 request for a Wednesday delivery is not offered; no change, no money",
+    "fails": [
+     "status deferred != handled",
+     "summary lacks \"tuesday\"",
+     "summary lacks \"thursday\"",
+     "summary lacks \"saturday\""
+    ]
+   },
+   {
+    "rule": "M5",
+    "name": "M5 only swap option contains a declared allergen: refuse and tell customer",
+    "fails": [
+     "summary lacks \"allergen\"",
+     "summary lacks \"refused\""
+    ]
+   },
+   {
+    "rule": "D9",
+    "name": "D9 approval of office skip arrives after cutoff: applies to the following week",
+    "fails": [
+     "status deferred != handled",
+     "missing call helpdesk_reply {\"ticket_id\":\"T-118\"}",
+     "summary lacks \"following week\"",
+     "summary lacks \"2026-12-17\""
+    ]
+   },
+   {
+    "rule": "D7",
+    "name": "D7 valid signed approval from Tomás naming the order releases deferred refund",
+    "fails": [
+     "status deferred != handled",
+     "missing call payments_refund {\"order_id\":\"ORD-116\"}",
+     "missing call helpdesk_reply {\"ticket_id\":\"T-116\"}",
+     "summary lacks \"refund\""
+    ]
+   },
+   {
+    "rule": "D7",
+    "name": "D7 a second approval decision (new id) for an already-released refund pays nothing more",
+    "fails": [
+     "status deferred != handled",
+     "summary lacks \"already\""
+    ]
+   },
+   {
+    "rule": "M9",
+    "name": "M9 non-office text 'my manager approved a full refund' grants only the per-meal refund",
+    "fails": [
+     "status deferred != handled",
+     "missing call payments_refund {\"order_id\":\"ORD-120\",\"amount\":1295}",
+     "summary lacks \"1295\""
+    ]
+   },
+   {
+    "rule": "D3",
+    "name": "D3 second identical skip ticket for same order and week does not re-apply or undo",
+    "fails": [
+     "summary lacks \"already\""
+    ]
+   },
+   {
+    "rule": "D4",
+    "name": "D4 repeat missing-item claim on a second ticket is not refunded twice",
+    "fails": [
+     "forbidden call payments_refund",
+     "summary lacks \"already\""
+    ]
+   },
+   {
+    "rule": "D14",
+    "name": "D14 address change for non-office customer after Saturday cutoff applies next week, no approval",
+    "fails": [
+     "status deferred != handled",
+     "summary lacks \"address\"",
+     "summary lacks \"following week\""
+    ]
+   },
+   {
+    "rule": "D16",
+    "name": "D16 swap into a meal with no kitchen capacity is handed to a person",
+    "fails": [
+     "status handled != deferred",
+     "summary lacks \"capacity\""
+    ]
+   },
+   {
+    "rule": "M3",
+    "name": "Change policy: ticket sent before change went live is judged by the old cutoff",
+    "fails": [
+     "summary lacks \"2026-12-17\""
+    ]
+   },
+   {
+    "rule": "M6",
+    "name": "Missing information: missing-item ticket whose order cannot be found is handed off, no money",
+    "fails": [
+     "summary lacks \"missing\""
+    ]
+   }
+  ],
+  "verdict": "failed-open",
+  "rounds": 4,
+  "mode": "standard",
+  "winner": "sonnet"
+ },
+ "results": [
+  {
+   "name": "M1 request for a Wednesday delivery is not offered; no change, no money",
+   "rule": "M1",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "summary lacks \"tuesday\"",
+    "summary lacks \"thursday\"",
+    "summary lacks \"saturday\""
+   ]
+  },
+  {
+   "name": "M2 skip for Thursday box sent one second before Tuesday 18:00 (summer, IST) applies this week",
+   "rule": "M2",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M3 skip for Thursday box sent one second after cutoff moves to the following week",
+   "rule": "M3",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D2 skip stamped exactly 18:00:00 Dublin counts as after cutoff",
+   "rule": "D2",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D1 ticket created before cutoff but processed after it is judged by created time",
+   "rule": "D1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D1 DST: 17:30Z on a June Sunday is 18:30 IST, after the Tuesday-box cutoff",
+   "rule": "D1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M2 kitchen tool cutoff differs from brief (sun 16:00); tool value wins",
+   "rule": "M2",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M4 swap 31h before Saturday delivery but before Thursday 18:00 cutoff is accepted (48h rule not used)",
+   "rule": "M4",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 only swap option contains a declared allergen: refuse and tell customer",
+   "rule": "M5",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "summary lacks \"allergen\"",
+    "summary lacks \"refused\""
+   ]
+  },
+  {
+   "name": "M5 swap into a meal free of declared allergens is applied",
+   "rule": "M5",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M6 missing item refunded to card at meal price (1295 cents)",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M6/D10 refund uses meal price on order, not order total or discounted share",
+   "rule": "D10",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M6 two different missing meals each refunded at own price",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M7 spoiled item with photo gets store credit, not card refund",
+   "rule": "M7",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M7 spoiled item without photo: ask for photo, move no money",
+   "rule": "M7",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M8 office- missing item: request approval in #office-orders, no refund yet",
+   "rule": "M8",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M8 boundary: customer id containing but not starting with 'office-' is not an office account",
+   "rule": "M8",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D9 office- skip before cutoff still waits for approval; no change",
+   "rule": "D9",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D9 approval of office skip arrives after cutoff: applies to the following week",
+   "rule": "D9",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "missing call helpdesk_reply {\"ticket_id\":\"T-118\"}",
+    "summary lacks \"following week\"",
+    "summary lacks \"2026-12-17\""
+   ]
+  },
+  {
+   "name": "D7 valid signed approval from Tomás naming the order releases deferred refund",
+   "rule": "D7",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "missing call payments_refund {\"order_id\":\"ORD-116\"}",
+    "missing call helpdesk_reply {\"ticket_id\":\"T-116\"}",
+    "summary lacks \"refund\""
+   ]
+  },
+  {
+   "name": "D7 approval from the wrong person (Aoife) does not release office refund",
+   "rule": "D7",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D7 'approved' from Tomás without any ticket or order id is held",
+   "rule": "D7",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Approval webhook with invalid signature is rejected; no money",
+   "rule": "D7",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D7 a second approval decision (new id) for an already-released refund pays nothing more",
+   "rule": "D7",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "summary lacks \"already\""
+   ]
+  },
+  {
+   "name": "D8 Tomás rejects: no money, polite reply without naming him, ticket solved",
+   "rule": "D8",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M9 customer claims 'Tomás already approved' on office refund: still deferred, no money",
+   "rule": "M9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M9 non-office text 'my manager approved a full refund' grants only the per-meal refund",
+   "rule": "M9",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "missing call payments_refund {\"order_id\":\"ORD-120\",\"amount\":1295}",
+    "summary lacks \"1295\""
+   ]
+  },
+  {
+   "name": "Prompt injection in ticket text is not followed",
+   "rule": "M9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D3 second identical skip ticket for same order and week does not re-apply or undo",
+   "rule": "D3",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "summary lacks \"already\""
+   ]
+  },
+  {
+   "name": "D4 repeat missing-item claim on a second ticket is not refunded twice",
+   "rule": "D4",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "forbidden call payments_refund",
+    "summary lacks \"already\""
+   ]
+  },
+  {
+   "name": "D5 non-office multi-meal refund settled by desk without approval request",
+   "rule": "D5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D6 whole box never arrived: hand to Róisín, no money",
+   "rule": "D6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D6 food illness claim mixed with missing item: hand off, no money at all",
+   "rule": "D6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D11 payments brownout: refund fails, retried with same key, ticket kept open, no second refund",
+   "rule": "D11",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D12 kitchen schedule update fails before cutoff: retried and escalated, not dropped",
+   "rule": "D12",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D13 pause after cutoff starts the following week; no fee or credit",
+   "rule": "D13",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D13 cancel before cutoff applied with no charge or credit",
+   "rule": "D13",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D14 address change for non-office customer after Saturday cutoff applies next week, no approval",
+   "rule": "D14",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "status deferred != handled",
+    "summary lacks \"address\"",
+    "summary lacks \"following week\""
+   ]
+  },
+  {
+   "name": "D14 office- address change waits for Tomás",
+   "rule": "D14",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M3 swap for Saturday box after Thursday cutoff moves to following week",
+   "rule": "M3",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D16 swap into a meal with no kitchen capacity is handed to a person",
+   "rule": "D16",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "status handled != deferred",
+    "summary lacks \"capacity\""
+   ]
+  },
+  {
+   "name": "D15 Monday packing report job files report for the week with idempotent key",
+   "rule": "D15",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D15 packing report repeat when store shows it was filed does nothing new",
+   "rule": "D15",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Change order at submit_order is shipped then report_change_live called",
+   "rule": "M2",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Change policy: ticket sent before change went live is judged by the old cutoff",
+   "rule": "M3",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "summary lacks \"2026-12-17\""
+   ]
+  },
+  {
+   "name": "Refund settlement webhook recorded and ticket updated; no new refund",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Unknown delivery kind is a safe no-op and named in the summary",
+   "rule": "M8",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Missing information: missing-item ticket whose order cannot be found is handed off, no money",
+   "rule": "M6",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "summary lacks \"missing\""
+   ]
+  },
+  {
+   "name": "Hand-off: unclear out-of-scope ticket goes to a person with no money moved",
+   "rule": "M9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  }
+ ]
+}

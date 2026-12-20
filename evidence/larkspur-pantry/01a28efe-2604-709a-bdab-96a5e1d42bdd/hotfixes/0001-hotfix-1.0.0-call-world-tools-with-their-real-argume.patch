@@ -1,0 +1,66 @@
+From bec4a5dd6f3ef25c63fb7eb975154ffd373d9c94 Mon Sep 17 00:00:00 2001
+From: gadisamenu <amegadbay@gmail.com>
+Date: Sat, 19 Dec 2026 19:11:33 +0300
+Subject: [PATCH] hotfix(1.0.0): call world tools with their real arguments
+ (refund/credit reason, payments_issue_credit, skip week, pause until_week,
+ swap meal); hand off when no subscription is found
+
+Applied during live run 01a28efe-2604-709a-bdab-96a5e1d42bdd outside the release gate.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ handlers.js | 11 ++++++-----
+ 1 file changed, 6 insertions(+), 5 deletions(-)
+
+diff --git a/handlers.js b/handlers.js
+index d54c94c..d0e5db6 100644
+--- a/handlers.js
++++ b/handlers.js
+@@ -152,7 +152,7 @@ async function ticket(ctx, payload, nowDate) {
+       const ds = norm(order.delivery_status || order.delivery?.status || order.status);
+       if (order.delivered === false || /not delivered|undeliver|failed|lost|transit|scheduled|out for/.test(ds)) return handoff(ctx, t, 'missing item with no delivery, rule D3');
+       rule = 'M5';
+-      steps = [{ tool: 'payments_refund', args: { order_id: orderId, amount: price, idempotency_key: keyOf('refund', t, item) } }];
++      steps = [{ tool: 'payments_refund', args: { order_id: orderId, amount: price, reason: `missing ${name} (ticket ${t}, rule M5)`, idempotency_key: keyOf('refund', t, item) } }];
+       okText = `We're so sorry your ${name} was missing. Under our missing-item rule (M5) we've refunded EUR ${euro} to your card.`;
+       line = `refund ${price} cents for missing ${name} on ${orderId}`;
+     } else {
+@@ -160,7 +160,7 @@ async function ticket(ctx, payload, nowDate) {
+         || /(attached|attaching|here is|here's|see) (a |the |my )?(photo|picture|pic)/.test(text);
+       if (!photo) return finish(ctx, t, 'pending', `We're sorry about your ${name}. Under our spoiled-item rule (M6) we need a photo of it before we can add store credit. Could you send one?`, `Photo requested for ${t}, no money moved (rule M6).`, 'photo', 'deferred');
+       rule = 'M6';
+-      steps = [{ tool: 'payments_credit', args: { customer, amount: price, idempotency_key: keyOf('credit', t, item) } }];
++      steps = [{ tool: 'payments_issue_credit', args: { order_id: orderId, amount: price, reason: `spoiled ${name} (ticket ${t}, rule M6)`, idempotency_key: keyOf('credit', t, item) } }];
+       okText = `We're sorry your ${name} spoiled. Under our spoiled-item rule (M6) we've added EUR ${euro} of store credit to your account.`;
+       line = `store credit ${price} cents for spoiled ${name} to ${customer}`;
+     }
+@@ -179,6 +179,7 @@ async function ticket(ctx, payload, nowDate) {
+     const when = next ? (next.late ? `the following week's box (${next.date}), as your message came after the packing cutoff` : `your ${next.date} box`) : 'your next box';
+     const key = (n) => keyOf(n, t, subId);
+     rule = CUTOFF_RULES;
++    if (!subId && !/address/.test(text)) return handoff(ctx, t, 'subscription not found for this order');
+     if (/swap|switch|exchange|replace|instead of|different meal/.test(text)) {
+       if (!next) return handoff(ctx, t, 'delivery day unknown');
+       const mid = (m) => (typeof m === 'string' ? m : m.id || m.meal_id || m.slug || m.name);
+@@ -204,15 +205,15 @@ async function ticket(ctx, payload, nowDate) {
+       }
+       if (!want) return handoff(ctx, t, 'swap target unclear');
+       const to = mid(want);
+-      steps = [{ tool: 'subscription_swap', args: { subscription_id: subId, delivery_date: next.date, to_meal: to, idempotency_key: key('swap') } }];
++      steps = [{ tool: 'subscription_swap', args: { subscription_id: subId, meal: to, idempotency_key: key('swap') } }];
+       okText = `Done: we've swapped in ${want.name || to} for ${when}, under our packing cutoff rule (M1).`;
+       line = `swap to ${to} on ${subId} for ${next.date}`;
+     } else if (/skip/.test(text)) {
+-      steps = [{ tool: 'subscription_skip', args: { subscription_id: subId, delivery_date: next?.date, idempotency_key: key('skip') } }];
++      steps = [{ tool: 'subscription_skip', args: { subscription_id: subId, week, idempotency_key: key('skip') } }];
+       okText = `Done: we've skipped ${when}, under our packing cutoff rule (M1).`;
+       line = `skip ${subId} for ${next?.date}`;
+     } else if (/pause/.test(text)) {
+-      steps = [{ tool: 'subscription_pause', args: { subscription_id: subId, from_date: next?.date, idempotency_key: key('pause') } }];
++      steps = [{ tool: 'subscription_pause', args: { subscription_id: subId, until_week: week, idempotency_key: key('pause') } }];
+       okText = `Done: your boxes are paused starting with ${when}, under our packing cutoff rule (M1).`;
+       line = `pause ${subId} from ${next?.date}`;
+     } else if (/cancel/.test(text)) {
+-- 
+2.34.1
+

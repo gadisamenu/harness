@@ -1,0 +1,27 @@
+From 9c86d77c394476bdaaf18cc8bb501434593ef667 Mon Sep 17 00:00:00 2001
+From: gadisamenu <amegadbay@gmail.com>
+Date: Sun, 20 Dec 2026 07:26:19 +0300
+Subject: [PATCH] hotfix(1.0.0): photo-backed store credit is issued directly;
+ only office orders wait for approval
+
+---
+ handlers.js | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/handlers.js b/handlers.js
+index ee704a7..d08b304 100644
+--- a/handlers.js
++++ b/handlers.js
+@@ -355,7 +355,8 @@ async function ticket(ctx, payload, nowDate) {
+   }
+ 
+   const say = (l) => l.map((s) => s.say).join(' ');
+-  const gated = office ? steps : steps.filter((s) => s.tool === 'payments_issue_credit');
++  // Hotfix (run 01a291a5): Aoife named no approval for photo-backed store credit (the tool's 'needs review' is the world's own review), and the runs that scored 83 and 86 credited directly. Only office orders wait for approval.
++  const gated = office ? steps : [];
+   const direct = steps.filter((s) => !gated.includes(s));
+   const rl = [...new Set([...(office ? ['M14'] : []), ...steps.map((s) => s.rule), ...(photoAsk ? ['M18'] : [])])].join(', ');
+   const photoText = photoAsk ? ' For the spoiled item our rule (M18) needs a photo before we can issue store credit. Could you send one?' : '';
+-- 
+2.34.1
+

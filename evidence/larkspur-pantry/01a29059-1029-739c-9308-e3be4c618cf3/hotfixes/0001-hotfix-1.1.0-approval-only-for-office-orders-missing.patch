@@ -1,0 +1,55 @@
+From 86b24c2493156fa61ee9a15a8d0c8f3a6520d294 Mon Sep 17 00:00:00 2001
+From: gadisamenu <amegadbay@gmail.com>
+Date: Sun, 20 Dec 2026 01:37:14 +0300
+Subject: [PATCH] hotfix(1.1.0): approval only for office orders, missing items
+ over EUR 20 (Aoife, #accounts) and general refund requests; missing up to EUR
+ 20 and photo-backed spoiled items refunded to the card directly; ask replies
+ handled
+
+The change build reverted to 'every money move needs approval' (the 1.0.0 mold default from the interview that missed Aoife).
+---
+ handlers.js | 9 +++++----
+ 1 file changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/handlers.js b/handlers.js
+index 31db6ce..2ff925c 100644
+--- a/handlers.js
++++ b/handlers.js
+@@ -227,13 +227,13 @@ async function ticket(ctx, payload, nowDate) {
+     }
+     if (type === 'spoiled') {
+       const photo = tk.has_photo === true || PHOTO.test(JSON.stringify(tres)) || PHOTO_TEXT.test(text);
+-      if (!photo) return finish(ctx, t, 'pending', `We're sorry about your ${name}. Under our spoiled-item rule (D12) we need a photo of it before we can look at a refund. Could you send one?`, `Photo requested for ${t}, no money moved, no approval requested (rule D12).`, 'photo', 'deferred');
++      if (!photo) return finish(ctx, t, 'pending', `We're sorry about your ${name}. Under our spoiled-item rule (D12) we need a photo of it before we can look at a refund. Could you send one?`, `Photo requested for ${t}, no money moved, no approval requested (rule D12).`, 'photo');
+     }
+     const credit = type === 'credit';
+     rule = type === 'spoiled' ? 'D11, M16' : missing && price > RULES.approverOverCents ? 'D11, M15' : 'D11';
+     const lead = { missing: `We're so sorry your ${name} was missing.`, spoiled: `We're sorry your ${name} spoiled.`, refund: `Thanks for letting us know about your ${name}.`, credit: `Thanks for letting us know about your ${name}.` }[type];
+     steps = [{ tool: credit ? 'payments_issue_credit' : 'payments_refund', args: { order_id: orderId, amount: price, reason: `${type} ${name} (ticket ${t}, rule ${rule})`, idempotency_key: keyOf(orderId, t, credit ? 'credit' : 'refund') } }];
+-    okText = `${lead} Following approval under our refund rule (${rule}), we've ${credit ? 'credited' : 'refunded'} EUR ${(price / 100).toFixed(2)} ${credit ? 'to your account' : 'to your card'}.`;
++    okText = `${lead} ${(missing && price > RULES.approverOverCents) || type === 'refund' ? `Following approval under our refund rule (${rule}), we've` : `Under our refund rule (${rule}) we've`} ${credit ? 'credited' : 'refunded'} EUR ${(price / 100).toFixed(2)} ${credit ? 'to your account' : 'to your card'}.`;
+     line = `${credit ? 'credit' : 'refund'} ${price} cents for ${type} ${name} on ${orderId}`;
+   } else {
+     const embedded = order.subscription && typeof order.subscription === 'object' ? order.subscription : {};
+@@ -289,7 +289,7 @@ async function ticket(ctx, payload, nowDate) {
+       line = `skip ${subId} for ${next?.date}`;
+     } else if (type === 'pause') {
+       const until = untilWeek(text, local);
+-      if (!until) return finish(ctx, t, 'pending', 'Happy to pause your boxes. Could you tell us which week you would like them to start again? (rule D7)', `Asked ${t} for the pause end week; nothing changed (rule D7).`, 'ask', 'deferred');
++      if (!until) return finish(ctx, t, 'pending', 'Happy to pause your boxes. Could you tell us which week you would like them to start again? (rule D7)', `Asked ${t} for the pause end week; nothing changed (rule D7).`, 'ask');
+       steps = [{ tool: 'subscription_pause', args: { subscription_id: subId, until_week: until, idempotency_key: key('pause') } }];
+       okText = `Done: your boxes are paused from ${when} until week ${until}, under our packing cutoff rule (M13).`;
+       line = `pause ${subId} from ${next?.date} until ${until}`;
+@@ -320,7 +320,8 @@ async function ticket(ctx, payload, nowDate) {
+   }
+   const rl = office ? `M14, ${rule}` : rule;
+   const sumOk = `Handled ${t}: ${line} (rules ${rl}, M8, M12).`;
+-  if (office || a.amount != null) {
++  // Hotfix (run 01a29059, 1.1.0): approval only where the change order and the people put it: office orders (Tomás), missing items over EUR 20 (Aoife, #accounts), and general refund requests. Missing items up to EUR 20 and photo-backed spoiled items are refunded to the card directly.
++  if (office || (missing && a.amount > RULES.approverOverCents) || (a.amount != null && type === 'refund')) {
+     const aKey = keyOf('approval', t, steps[0].tool);
+     const aoife = !office && missing && a.amount > RULES.approverOverCents;
+     const day = order.delivered_at || order.delivery_date || 'n/a';
+-- 
+2.34.1
+

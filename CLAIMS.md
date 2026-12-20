@@ -111,3 +111,7 @@ Before trusting this: read `deliveries/` for the versions that served each reque
   - 9c86d77: photo-backed store credit was sent for approval; it is now issued directly, as in the runs that scored 83 and 86.
 - Every release in every run is `failed-open`: the gate never passed all checks, and each build was released with its known failures listed in RELEASES.md.
 - The Halden Trail product repo was not made by the harness: the interim Halden run was hand-coded.
+
+## Evidence held in this repository
+
+The product and checks repos are outside this repository; `evidence/larkspur-pantry/<run>/` copies them for each live run (see its README.md). The product commit hashes and hotfix commits cited above can be checked in each run's `product-git-log.txt` and `hotfixes/*.patch`. Each release commit in RELEASES.md is in that run's `product-git-log.txt`, and each gate result is in `checks/gate-<version>.json`. Discovery transcripts for earlier runs are in `evidence/larkspur-pantry/<run>/conversations/`, because `conversations/` at the root holds only the latest run.

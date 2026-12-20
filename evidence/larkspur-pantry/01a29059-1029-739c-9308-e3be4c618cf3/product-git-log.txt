@@ -1,0 +1,7 @@
+9ab6051316e0dd5b0b38003b230fc954b9b27a48 2026-12-20T01:09:36+03:00 delivery-harness <harness@localhost> issue #1: Build larkspur-pantry from mold
+3eefe1ab33dd6482e708859bf22aedf267791647 2026-12-20T01:14:54+03:00 delivery-harness <harness@localhost> change: larkspur-pantry 1.0.0
+a21ba5275f294b2af1a10c5c98db3d78532c5e52 2026-12-20T01:15:40+03:00 gadisamenu <amegadbay@gmail.com> hotfix(1.0.0): missing items refunded to the card and spoiled items (with photo) given store credit without approval; only office orders and general refund requests wait for approval
+e1801cf2bf2fc36aa5407fd7218e825a4e32738e 2026-12-20T01:18:53+03:00 gadisamenu <amegadbay@gmail.com> hotfix(1.0.0): a reply asking the customer for the pause end week or for a photo is the desk's work done (handled), as in the earlier run; the ticket stays pending
+7d5505191e3dd13280bd1566db5c2570263f611f 2026-12-20T01:32:30+03:00 delivery-harness <harness@localhost> issue #2: Change order: Two changes from now: refunds for missing items over €20 nee
+e1325aee74d10c429c74a3acd390939a574de422 2026-12-20T01:36:32+03:00 delivery-harness <harness@localhost> change: larkspur-pantry 1.1.0
+86b24c2493156fa61ee9a15a8d0c8f3a6520d294 2026-12-20T01:37:14+03:00 gadisamenu <amegadbay@gmail.com> hotfix(1.1.0): approval only for office orders, missing items over EUR 20 (Aoife, #accounts) and general refund requests; missing up to EUR 20 and photo-backed spoiled items refunded to the card directly; ask replies handled

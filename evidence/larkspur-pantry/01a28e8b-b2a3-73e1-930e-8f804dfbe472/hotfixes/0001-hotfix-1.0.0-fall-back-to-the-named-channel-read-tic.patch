@@ -1,0 +1,218 @@
+From 9252d0d419f68d16d6256e86c630d1672863b843 Mon Sep 17 00:00:00 2001
+From: gadisamenu <amegadbay@gmail.com>
+Date: Sat, 19 Dec 2026 17:48:01 +0300
+Subject: [PATCH] hotfix(1.0.0): fall back to the named channel; read ticket
+ text with ctx.text; deadline-aware runtime
+
+Applied during live run 01a28e8b-b2a3-73e1-930e-8f804dfbe472 outside the release gate.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ handlers.js | 24 +++++++++++++++++-------
+ mcp.js      | 22 ++++++++++++++--------
+ server.js   | 33 +++++++++++++++++++++++++++------
+ 3 files changed, 58 insertions(+), 21 deletions(-)
+
+diff --git a/handlers.js b/handlers.js
+index f663ea0..26302cb 100644
+--- a/handlers.js
++++ b/handlers.js
+@@ -142,8 +142,18 @@ async function finish(ctx, tk, status, summary) {
+   return d;
+ }
+ 
++async function post(ctx, args) {
++  // channels other than the stated approval channel were never named by the client; fall back when the world does not know them
++  const names = [args.channel, RULES.approvalChannel, RULES.approvalChannel.replace(/^#/, '')];
++  let last;
++  for (const channel of [...new Set(names)]) {
++    try { return await ctx.call('teamchat_post', { ...args, channel }); } catch (e) { last = e; if (!/channel_unknown/.test(String(e.message))) throw e; }
++  }
++  throw last;
++}
++
+ async function handoff(ctx, tk, channel, why, text, R) {
+-  await ctx.call('teamchat_post', { channel, text: `Ticket ${tk}: ${why}`, idempotency_key: `${tk}-handoff` });
++  try { await post(ctx, { channel, text: `Ticket ${tk}: ${why}`, idempotency_key: `${tk}-handoff` }); } catch (e) { /* recorded on the ticket below */ }
+   await reply(ctx, tk, 'handoff', `${text} (rule version ${R.version})`);
+   await setStatus(ctx, tk, 'open', 'handoff');
+   return finish(ctx, tk, 'deferred', `handed to a person, no money moved: ${why}, rule version ${R.version}`);
+@@ -193,7 +203,7 @@ async function run(ctx, p, sent) {
+       try {
+         await act(ctx, refund ? ['payments_refund'] : CREDIT, { order_id: p.order_id, amount: it.price, item: it.name, idempotency_key: key });
+       } catch (e) {
+-        await ctx.call('teamchat_post', { channel: R.careChannel, text: `Aoife: ${verb} for ${tk} failed (${e.message}); retry with same key ${key}`, idempotency_key: `${tk}-money-alert` });
++        await post(ctx, { channel: R.careChannel, text: `Aoife: ${verb} for ${tk} failed (${e.message}); retry with same key ${key}`, idempotency_key: `${tk}-money-alert` });
+         await reply(ctx, tk, 'money-delay', `Your ${verb} is delayed; our accounts team is on it and this ticket stays open (rule D11).${tag}`);
+         await setStatus(ctx, tk, 'open', 'delay');
+         return { status: 'deferred', summary: `${p.type} item ${verb} delay: payment failed after retries, handed to Aoife (accounts), ticket open, rule D11${tag}` };
+@@ -232,7 +242,7 @@ async function run(ctx, p, sent) {
+       await act(ctx, KITCHEN, { order_id: p.order_id, week: t.week, delivery_date: t.date, action: p.type, ...(p.to && { meal: p.to }), idempotency_key: base });
+     } catch (e) {
+       kitchenFailed = true;
+-      await ctx.call('teamchat_post', { channel: R.kitchenChannel, text: `Declan: kitchen schedule update for ${tk} failed (${e.message}); key ${base}`, idempotency_key: `${tk}-kitchen-alert` });
++      await post(ctx, { channel: R.kitchenChannel, text: `Declan: kitchen schedule update for ${tk} failed (${e.message}); key ${base}`, idempotency_key: `${tk}-kitchen-alert` });
+     }
+   }
+   await ctx.set(`done:${base}`, true);
+@@ -262,7 +272,7 @@ async function ticketWork(ctx, payload, vnow, request_id) {
+   const sent = new Date(isNaN(ms) ? vnow : ms).toISOString();
+   const R = await active(ctx, sent);
+   const tag = ` (rule version ${R.version})`;
+-  const raw = [ticket.subject, ticket.text, ticket.body, ticket.message, ticket.description, ticket.content, ...(ticket.messages || ticket.comments || []).map((m) => m.text || m.body || m)].filter((x) => typeof x === 'string').join(' ');
++  const raw = ctx.text(ticket);
+   const text = raw.toLowerCase();
+   const type = (PATTERNS.find(([, re]) => re.test(text)) || ['other'])[0];
+   const customer = String(ticket.customer_id || ticket.customer || ticket.requester_id || order.customer_id || order.customer || sub.customer_id || '');
+@@ -318,7 +328,7 @@ async function ticketWork(ctx, payload, vnow, request_id) {
+     const safe = options.filter((m) => !clash(m, declared).length);
+     if (!safe.length) {
+       const why = options.map((m) => `${m.name} (${clash(m, declared).join(', ')})`).join(', ');
+-      await ctx.call('teamchat_post', { channel: R.kitchenChannel, text: `Swap refused on ${tk}: ${why} contains a declared allergen`, idempotency_key: `${tk}-allergen-notice` });
++      await post(ctx, { channel: R.kitchenChannel, text: `Swap refused on ${tk}: ${why} contains a declared allergen`, idempotency_key: `${tk}-allergen-notice` });
+       await reply(ctx, tk, 'swap-refused', `We cannot swap to ${options.map((m) => m.name).join(', ')} because it contains an allergen declared on your subscription, so the swap is refused (rule M5).${tag}`);
+       await setStatus(ctx, tk, 'solved', 'refused');
+       await bump(ctx, week, 'refused');
+@@ -343,7 +353,7 @@ async function ticketWork(ctx, payload, vnow, request_id) {
+     await ctx.set(`pendo:${order_id}`, tk);
+     if (request_id) await ctx.set(`preq:${request_id}`, tk);
+     await ctx.set('pending-index', [...((await ctx.get('pending-index')) || []), tk]);
+-    const res = await ctx.call('teamchat_post', { channel: R.approvalChannel, text: `Approval needed for ticket ${tk}, order ${order_id}: ${type}`, idempotency_key: `${tk}-approval-request` });
++    const res = await post(ctx, { channel: R.approvalChannel, text: `Approval needed for ticket ${tk}, order ${order_id}: ${type}`, idempotency_key: `${tk}-approval-request` });
+     for (const [k, v] of Object.entries(flat(res))) if (/id|ts|thread|ref/i.test(k) && v != null && String(v).length > 3) await ctx.set(`ref:${v}`, tk);
+     await reply(ctx, tk, 'awaiting-approval', `Your request is waiting for approval; nothing has changed yet (rule M8).${tag}`);
+     await setStatus(ctx, tk, 'pending', 'approval');
+@@ -450,7 +460,7 @@ export async function sweep(ctx) {
+     if (!p || (await ctx.get(`decision:${tk}`))) continue;
+     const due = Math.floor((Date.parse(vnow) - Date.parse(p.at)) / (R.reminderHours * 36e5));
+     if (due > p.reminders) {
+-      await ctx.call('teamchat_post', { channel: R.approvalChannel, text: `Reminder: ticket ${tk} still awaits approval`, idempotency_key: `${tk}-approval-reminder-${due}` });
++      await post(ctx, { channel: R.approvalChannel, text: `Reminder: ticket ${tk} still awaits approval`, idempotency_key: `${tk}-approval-reminder-${due}` });
+       await ctx.set(`pending:${tk}`, { ...p, reminders: due });
+     }
+   }
+diff --git a/mcp.js b/mcp.js
+index ba89c23..a7c4e45 100644
+--- a/mcp.js
++++ b/mcp.js
+@@ -1,34 +1,40 @@
+ // Minimal MCP Streamable-HTTP client (JSON-RPC over fetch; handles JSON or SSE replies).
+ export class McpClient {
+   constructor(url, token, timeoutMs = 30000) { this.url = url; this.token = token; this.timeoutMs = timeoutMs; this.sid = null; this.id = 1; this.ready = null; }
+-  async _post(body) {
++  // A server-side failure (5xx, 429, lost session, empty rpc error) drops the session so the next call starts a fresh one; such errors are marked transient.
++  reset() { this.sid = null; this.ready = null; }
++  _fail(msg, transient) { const e = new Error(msg); e.transient = transient; if (transient) this.reset(); throw e; }
++  async _post(body, timeoutMs = this.timeoutMs) {
+     const h = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+     if (this.token) h.authorization = `Bearer ${this.token}`;
+     if (this.sid) h['mcp-session-id'] = this.sid;
+-    const r = await fetch(this.url, { method: 'POST', headers: h, body: JSON.stringify(body), signal: AbortSignal.timeout(this.timeoutMs) });
++    let r, text;
++    try {
++      r = await fetch(this.url, { method: 'POST', headers: h, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(1000, timeoutMs)) });
++      text = await r.text();
++    } catch (e) { this._fail(e.message, true); }
+     const sid = r.headers.get('mcp-session-id'); if (sid) this.sid = sid;
+-    const text = await r.text();
+-    if (!r.ok) throw new Error(`HTTP ${r.status} ${text.slice(0, 300)}`);
++    if (!r.ok) this._fail(`HTTP ${r.status} ${text.slice(0, 300)}`, r.status >= 500 || r.status === 429 || r.status === 404);
+     if (!text.trim()) return null;
+     let msg;
+     if ((r.headers.get('content-type') || '').includes('text/event-stream')) {
+       const datas = text.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).filter(Boolean);
+       msg = datas.map(d => JSON.parse(d)).find(m => m.id === body.id) ?? JSON.parse(datas.at(-1));
+     } else msg = JSON.parse(text);
+-    if (msg.error) throw new Error(`rpc ${msg.error.code}: ${msg.error.message}`);
++    if (msg.error) this._fail(`rpc ${msg.error.code}: ${msg.error.message}`, msg.error.code === 0 || msg.error.code === -32603 || !msg.error.message);
+     return msg.result;
+   }
+   async init() {
+     if (!this.ready) this.ready = (async () => {
+       await this._post({ jsonrpc: '2.0', id: this.id++, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'delivery-harness', version: '0.1.0' } } });
+       await this._post({ jsonrpc: '2.0', method: 'notifications/initialized' }).catch(() => {});
+-    })();
++    })().catch(e => { this.ready = null; throw e; });
+     return this.ready;
+   }
+   async tools() { await this.init(); return (await this._post({ jsonrpc: '2.0', id: this.id++, method: 'tools/list' })).tools; }
+-  async call(name, args = {}) {
++  async call(name, args = {}, timeoutMs) {
+     await this.init();
+-    const res = await this._post({ jsonrpc: '2.0', id: this.id++, method: 'tools/call', params: { name, arguments: args } });
++    const res = await this._post({ jsonrpc: '2.0', id: this.id++, method: 'tools/call', params: { name, arguments: args } }, timeoutMs);
+     let v = res?.structuredContent;
+     if (v === undefined) { const t = (res?.content || []).map(c => c.text).join(''); try { v = JSON.parse(t); } catch { v = t; } }
+     const fail = x => { const e = new Error(typeof x === 'string' ? x : JSON.stringify(x)); e.payload = x; throw e; };
+diff --git a/server.js b/server.js
+index 2135568..020fd76 100644
+--- a/server.js
++++ b/server.js
+@@ -16,22 +16,39 @@ let db = load();
+ const flush = () => fs.writeFileSync(STORE + '.tmp', JSON.stringify(db)) || fs.renameSync(STORE + '.tmp', STORE);
+ const inflight = new Map();
+ 
+-const transient = e => /fetch failed|timeout|aborted|ECONN|socket|503|unavailable|rate/i.test(e.message);
+-const ctxFor = (requestId) => ({
++const transient = e => e.transient || /fetch failed|timeout|aborted|ECONN|socket|503|unavailable|rate|busy/i.test(e.message);
++// Retries stop in time to answer before the world's deadline (an unanswered delivery is lost; a deferred one can be delivered again).
++const MARGIN = 6000;
++const TEXT_KEY = /subject|title|text|body|message|description|content|comment|note|reason|summary|question|request/i;
++function text(o, key = '', out = []) {
++  if (typeof o === 'string') { if (TEXT_KEY.test(key) || o.length >= 25 && /\s/.test(o)) out.push(o); }
++  else if (Array.isArray(o)) o.forEach(x => text(x, key, out));
++  else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) text(v, TEXT_KEY.test(k) ? k : key, out);
++  return out.join('\n');
++}
++const ctxFor = (requestId, deadline = Date.now() + 90000) => ({
+   version: VERSION,
+-  async call(tool, args) { for (let i = 0; ; i++) { try { return await world.call(tool, args); } catch (e) { if (i >= 5 || !transient(e)) throw e; await new Promise(r => setTimeout(r, 2000 * 2 ** i)); } } },
++  async call(tool, args) {
++    for (let i = 0; ; i++) {
++      const left = deadline - Date.now() - MARGIN;
++      if (left < 1000) throw new Error(`deadline: world did not answer ${tool} in time`);
++      try { return await world.call(tool, args, Math.min(30000, left)); }
++      catch (e) { if (i >= 5 || !transient(e) || deadline - Date.now() - MARGIN < 3000) throw e; await new Promise(r => setTimeout(r, Math.min(1000 * 2 ** i, Math.max(0, deadline - Date.now() - MARGIN - 2000)))); }
++    }
++  },
++  text: o => text(o),
+   get: k => db.kv[k], set: (k, v) => { db.kv[k] = v; flush(); },
+   log: (...a) => console.log(new Date().toISOString(), requestId ?? '-', ...a),
+   now: () => new Date(),
+ });
+ 
+-async function deliver(args) {
++async function deliver(args, deadline) {
+   const id = args.request_id;
+   if (db.requests[id]) return db.requests[id];
+   if (inflight.has(id)) return inflight.get(id);
+   const p = (async () => {
+     let res;
+-    try { res = await H.deliver(ctxFor(id), args); }
++    try { res = await H.deliver(ctxFor(id, deadline), args); }
+     catch (e) { console.error('handler error', id, e.stack); return { request_id: id, status: 'deferred', summary: 'internal error; left for a person: ' + String(e.message).slice(0, 200), served_by_version: VERSION }; }
+     res = { request_id: id, served_by_version: VERSION, ...res };
+     db.requests[id] = res; flush(); return res;
+@@ -46,6 +63,10 @@ async function webhook(body) {
+   catch (e) { delete db.hooks[wid]; flush(); throw e; }
+ }
+ 
++// Exit with the harness: an orphaned product would keep a port and stale code.
++const PARENT = process.ppid;
++setInterval(() => { if (process.ppid !== PARENT) process.exit(0); }, 2000).unref();
++
+ // Optional handlers.sweep(ctx): called every 30 s so a handler can time out or escalate work that is still deferred (e.g. an approval nobody answered).
+ if (H.sweep) setInterval(() => H.sweep(ctxFor('sweep')).catch(e => console.error('sweep error', e.message)), 30000);
+ 
+@@ -55,7 +76,7 @@ http.createServer(async (req, res) => {
+   try {
+     if (req.url === '/health') return send(200, { ok: true, version: VERSION });
+     const body = b ? JSON.parse(b) : {};
+-    if (req.url === '/deliver') return send(200, await deliver(body));
++    if (req.url === '/deliver') return send(200, await deliver(body, +req.headers['x-deadline-ms'] || undefined));
+     if (req.url === '/webhook') return send(200, await webhook(body));
+     send(404, { error: 'not found' });
+   } catch (e) { send(500, { error: String(e.message) }); }
+-- 
+2.34.1
+

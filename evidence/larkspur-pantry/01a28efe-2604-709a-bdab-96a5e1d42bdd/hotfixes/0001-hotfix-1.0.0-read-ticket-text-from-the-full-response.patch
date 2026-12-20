@@ -1,0 +1,59 @@
+From 87cc85bb5463d76b435f2230427623d3c87107ab Mon Sep 17 00:00:00 2001
+From: gadisamenu <amegadbay@gmail.com>
+Date: Sat, 19 Dec 2026 19:09:50 +0300
+Subject: [PATCH] hotfix(1.0.0): read ticket text from the full response;
+ euro-string line prices to cents; match line 'item' names, most specific wins
+
+Applied during live run 01a28efe-2604-709a-bdab-96a5e1d42bdd outside the release gate.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ handlers.js | 14 ++++++++------
+ 1 file changed, 8 insertions(+), 6 deletions(-)
+
+diff --git a/handlers.js b/handlers.js
+index 2f0276d..d54c94c 100644
+--- a/handlers.js
++++ b/handlers.js
+@@ -94,9 +94,10 @@ async function ticket(ctx, payload, nowDate) {
+   const t = payload.ticket_id;
+   const prior = await ctx.get('decision:' + t);
+   if (prior) return { status: prior.status || 'handled', summary: `${prior.summary} Repeat delivery, no new effect (rule M12).` };
+-  const tk = un(await ctx.call('helpdesk_get_ticket', { ticket_id: t }), 'ticket');
++  const tres = await ctx.call('helpdesk_get_ticket', { ticket_id: t });
++  const tk = un(tres, 'ticket');
+   const orderId = payload.order_id || tk.order_id;
+-  const raw = textOf(ctx, tk);
++  const raw = textOf(ctx, tres);
+   const text = norm(raw);
+   const order = un(await ctx.call('orders_get', { order_id: orderId }), 'order');
+   const customer = idOf(order.customer_id) || idOf(order.customer) || idOf(tk.customer_id) || idOf(tk.customer) || idOf(payload.customer_id);
+@@ -129,7 +130,7 @@ async function ticket(ctx, payload, nowDate) {
+   if (/cancel/.test(text) && /\bkeep\b|don't cancel|never ?mind|changed my mind/.test(text)) return handoff(ctx, t, 'contradictory messages');
+ 
+   const lines = order.lines || order.items || order.line_items || order.meals || [];
+-  const names = (l) => (typeof l === 'string' ? [l] : [l.name, l.meal, l.title, l.meal_id, l.sku, l.id]).filter((x) => typeof x === 'string').map(norm);
++  const names = (l) => (typeof l === 'string' ? [l] : [l.name, l.item, l.meal, l.title, l.meal_id, l.sku, l.id]).filter((x) => typeof x === 'string').map(norm);
+   let steps;
+   let rule;
+   let okText;
+@@ -138,12 +139,13 @@ async function ticket(ctx, payload, nowDate) {
+   let week = isoWeek(local);
+   if (missing || spoiled) {
+     const words = (s) => s.split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+-    const score = (l) => (names(l).some((n) => n && text.includes(n)) ? 100 : Math.max(0, ...names(l).map((n) => words(n).filter((w) => text.includes(w)).length)));
++    const score = (l) => (names(l).some((n) => n && text.includes(n)) ? 100 + Math.max(...names(l).filter((n) => n && text.includes(n)).map((n) => n.length)) : Math.max(0, ...names(l).map((n) => words(n).filter((w) => text.includes(w)).length)));
+     const sc = lines.map((l) => [score(l), l]).filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0]);
+     const h = sc.length && (sc.length === 1 || sc[0][0] > sc[1][0]) ? sc[0][1] : null;
+-    const price = h ? Number(h.price_cents ?? h.unit_price_cents ?? h.price ?? h.unit_price ?? h.amount_cents ?? h.amount) : NaN;
++    const cents = (v) => (typeof v === 'string' && /^\d+\.\d{1,2}$/.test(v.trim()) ? Math.round(parseFloat(v) * 100) : typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) : Number(v));
++    const price = h ? (h.price_cents ?? h.unit_price_cents ?? h.amount_cents) != null ? Number(h.price_cents ?? h.unit_price_cents ?? h.amount_cents) : cents(h.price ?? h.unit_price ?? h.amount) : NaN;
+     if (!Number.isInteger(price) || price <= 0) return handoff(ctx, t, 'meal price unknown or not an exact line, rule D2');
+-    const name = String(h.name || h.meal || h.title || h.meal_id || h.id);
++    const name = String(h.name || h.item || h.meal || h.title || h.meal_id || h.id);
+     const item = h.meal_id || h.id || norm(name).replace(/ /g, '-');
+     const euro = (price / 100).toFixed(2);
+     if (missing) {
+-- 
+2.34.1
+

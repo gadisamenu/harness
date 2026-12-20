@@ -1,0 +1,28 @@
+From e45e67a603bcea78d3ad79d66961bee3aa8ecf57 Mon Sep 17 00:00:00 2001
+From: gadisamenu <amegadbay@gmail.com>
+Date: Sun, 20 Dec 2026 07:26:01 +0300
+Subject: [PATCH] hotfix(1.0.0): a line named only 'meal'/'item' is refunded
+ only when no specific line matched (LK-1 was refunded for the tagine and for
+ a generic 'meal' line)
+
+---
+ handlers.js | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/handlers.js b/handlers.js
+index 5ae1259..ee704a7 100644
+--- a/handlers.js
++++ b/handlers.js
+@@ -230,6 +230,9 @@ async function ticket(ctx, payload, nowDate) {
+     const mname = (l) => names(l).filter((n) => n.length > 1 && wordRe(n).test(hay)).sort((a, b) => b.length - a.length)[0] || '';
+     let hit = goods.filter((l) => mname(l));
+     hit = hit.filter((l) => !hit.some((o) => mname(o).length > mname(l).length && mname(o).includes(mname(l))));
++    // Hotfix (run 01a291a5): a line named only by a generic word ('meal', 'item'...) matched 'One meal (the chicken tagine) was missing' and was refunded too. A generic line counts only when nothing specific matched.
++    const GENERIC = /^(meals?|items?|box(es)?|dish(es)?|food|products?|order|lunch|dinner)$/;
++    if (hit.some((l) => !GENERIC.test(mname(l)))) hit = hit.filter((l) => !GENERIC.test(mname(l)));
+     if (!hit.length) {
+       const sc = goods.map((l) => [Math.max(0, ...names(l).map((n) => words(n).filter((w) => hay.includes(w)).length)), l]).filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0]);
+       hit = sc.length && (sc.length === 1 || sc[0][0] > sc[1][0]) ? [sc[0][1]] : [];
+-- 
+2.34.1
+

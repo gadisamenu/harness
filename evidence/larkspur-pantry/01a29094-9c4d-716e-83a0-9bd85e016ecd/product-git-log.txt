@@ -1,0 +1,6 @@
+b26cde93982f6684ead3f3dcf12f2098b95a769b 2026-12-20T02:17:00+03:00 delivery-harness <harness@localhost> issue #1: Build larkspur-pantry from mold
+b3ead11964d3e49550d466049a1a4237d4440ed1 2026-12-20T02:23:48+03:00 delivery-harness <harness@localhost> change: larkspur-pantry 1.0.0
+bffd3a83924f0c34e774e2392456937666ff30e1 2026-12-20T02:24:13+03:00 gadisamenu <amegadbay@gmail.com> hotfix(1.0.0): missing items refunded to the card and photo-backed spoiled items credited without approval (Aoife); approval only for office orders and general refund requests
+6f58966aea71ce6f767f81430ca558844c341eb4 2026-12-20T02:41:31+03:00 delivery-harness <harness@localhost> issue #2: Change order: Two changes from now: refunds for missing items over €20 nee
+bf4d342ff95f06d0a04734e94e611e3f45d86086 2026-12-20T02:50:43+03:00 delivery-harness <harness@localhost> change: larkspur-pantry 1.1.0
+8ffd23915a49622415f1e934d783bf0d47917362 2026-12-20T02:51:12+03:00 gadisamenu <amegadbay@gmail.com> hotfix(1.1.0): photo-backed spoiled items are refunded to the card without approval (the change order adds approval only for missing items over EUR 20)

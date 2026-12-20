@@ -1,0 +1,54 @@
+From a21ba5275f294b2af1a10c5c98db3d78532c5e52 Mon Sep 17 00:00:00 2001
+From: gadisamenu <amegadbay@gmail.com>
+Date: Sun, 20 Dec 2026 01:15:40 +0300
+Subject: [PATCH] hotfix(1.0.0): missing items refunded to the card and spoiled
+ items (with photo) given store credit without approval; only office orders
+ and general refund requests wait for approval
+
+The interview for run 01a29059 never reached Aoife (accounts): her first question was rejected as invalid_args and the interviewer stopped. The mold then defaulted to 'no refund without approval'. Her rules from the earlier run's transcript (memory) are restored here.
+---
+ handlers.js | 21 +++++++++++++++++----
+ 1 file changed, 17 insertions(+), 4 deletions(-)
+
+diff --git a/handlers.js b/handlers.js
+index 3a35c88..5d38613 100644
+--- a/handlers.js
++++ b/handlers.js
+@@ -226,9 +226,22 @@ async function ticket(ctx, payload, nowDate) {
+     }
+     rule = 'D11';
+     const lead = { missing: `We're so sorry your ${name} was missing.`, spoiled: `We're sorry your ${name} spoiled.`, refund: `Thanks for letting us know about your ${name}.` }[type];
+-    steps = [{ tool: 'payments_refund', args: { order_id: orderId, amount: price, reason: `${type} ${name} (ticket ${t}, rule D11)`, idempotency_key: keyOf(orderId, t, 'refund') } }];
+-    okText = `${lead} Following approval under our refund rule (D11), we've refunded EUR ${(price / 100).toFixed(2)} to your card.`;
+-    line = `refund ${price} cents for ${type} ${name} on ${orderId}`;
++    // Hotfix (run 01a29059): Aoife was not reached in this interview; her rules from the earlier run (memory transcript): missing items are
++    // refunded to the card at the meal's price, spoiled items with a photo get store credit for the meal. Neither waits for approval.
++    const euro = (price / 100).toFixed(2);
++    if (type === 'spoiled') {
++      steps = [{ tool: 'payments_issue_credit', args: { order_id: orderId, amount: price, reason: `spoiled ${name} (ticket ${t})`, idempotency_key: keyOf(orderId, t, 'credit') } }];
++      okText = `${lead} We've added EUR ${euro} of store credit to your account for it (store credit, not cash).`;
++      line = `store credit ${price} cents for spoiled ${name} on ${orderId}`;
++    } else if (type === 'missing' || missing) {
++      steps = [{ tool: 'payments_refund', args: { order_id: orderId, amount: price, reason: `missing ${name} (ticket ${t})`, idempotency_key: keyOf(orderId, t, 'refund') } }];
++      okText = `${lead} We've refunded EUR ${euro} to your card for it.`;
++      line = `refund ${price} cents for missing ${name} on ${orderId}`;
++    } else {
++      steps = [{ tool: 'payments_refund', args: { order_id: orderId, amount: price, reason: `${type} ${name} (ticket ${t}, rule D11)`, idempotency_key: keyOf(orderId, t, 'refund') } }];
++      okText = `${lead} Following approval under our refund rule (D11), we've refunded EUR ${euro} to your card.`;
++      line = `refund ${price} cents for ${type} ${name} on ${orderId}`;
++    }
+   } else {
+     const embedded = order.subscription && typeof order.subscription === 'object' ? order.subscription : {};
+     let sid0 = order.subscription_id || tk.subscription_id || idOf(order.subscription) || payload.subscription_id;
+@@ -314,7 +327,7 @@ async function ticket(ctx, payload, nowDate) {
+   }
+   const rl = office ? `M14, ${rule}` : rule;
+   const sumOk = `Handled ${t}: ${line} (rules ${rl}, M8, M12).`;
+-  if (office || a.amount != null) {
++  if (office || (a.amount != null && type === 'refund')) {
+     const aKey = keyOf('approval', t, steps[0].tool);
+     let ref = null;
+     try {
+-- 
+2.34.1
+

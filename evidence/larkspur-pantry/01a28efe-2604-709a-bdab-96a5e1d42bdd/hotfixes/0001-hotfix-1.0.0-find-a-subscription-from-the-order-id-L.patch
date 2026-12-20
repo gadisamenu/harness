@@ -1,0 +1,33 @@
+From 8dcb7926f28b6b666aa98df40bffa874ba00616d Mon Sep 17 00:00:00 2001
+From: gadisamenu <amegadbay@gmail.com>
+Date: Sat, 19 Dec 2026 19:13:38 +0300
+Subject: [PATCH] hotfix(1.0.0): find a subscription from the order id (LRO-n
+ -> LRS-n) when the order carries none, only after a lookup confirms it
+
+Applied during live run 01a28efe-2604-709a-bdab-96a5e1d42bdd outside the release gate.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ handlers.js | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/handlers.js b/handlers.js
+index d0e5db6..fd25372 100644
+--- a/handlers.js
++++ b/handlers.js
+@@ -167,8 +167,10 @@ async function ticket(ctx, payload, nowDate) {
+   } else {
+     if (/refund|money back|compensat|credit/.test(text)) return handoff(ctx, t, 'refund request outside rules M5 and M6, rule D3');
+     const embedded = order.subscription && typeof order.subscription === 'object' ? order.subscription : {};
+-    const sid0 = order.subscription_id || tk.subscription_id || idOf(order.subscription) || payload.subscription_id;
+-    const sub = { ...embedded, ...un(sid0 ? await tryCall(ctx, ['subscription_get', 'subscriptions_get', 'orders_get_subscription'], { subscription_id: sid0 }) : null, 'subscription') };
++    let sid0 = order.subscription_id || tk.subscription_id || idOf(order.subscription) || payload.subscription_id;
++    let looked = sid0 ? await tryCall(ctx, ['subscription_get', 'subscriptions_get', 'orders_get_subscription'], { subscription_id: sid0 }) : null;
++    if (!sid0 && /O-\d+$/.test(String(orderId || ''))) { const guess = String(orderId).replace(/O-(\d+)$/, 'S-$1'); const r = await tryCall(ctx, ['orders_get_subscription'], { subscription_id: guess }); if (r && (r.subscription || r.id)) { sid0 = guess; looked = r; } }
++    const sub = { ...embedded, ...un(looked, 'subscription') };
+     const subId = sid0 || sub.id || sub.subscription_id;
+     const td = text.match(/\b(tuesday|thursday|saturday)\b/);
+     const dd = order.delivery_date || order.box_date || sub.next_delivery_date;
+-- 
+2.34.1
+

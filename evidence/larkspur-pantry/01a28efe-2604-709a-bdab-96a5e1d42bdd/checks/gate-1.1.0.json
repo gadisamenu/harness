@@ -1,0 +1,682 @@
+{
+ "gate": {
+  "passed": 38,
+  "total": 61,
+  "failed": [
+   {
+    "rule": "M2",
+    "name": "M2 Thursday-box pause on Tuesday 12:00 Irish (inside stale 48h window, before real cutoff) applies this week",
+    "fails": [
+     "missing call subscription_pause {\"subscription_id\":\"SUB-105\",\"from_date\":\"2026-04-09\"}"
+    ]
+   },
+   {
+    "rule": "M3",
+    "name": "M3 Saturday-box swap on Thursday 17:59 Irish applies to this Saturday",
+    "fails": [
+     "missing call subscription_swap {\"subscription_id\":\"SUB-106\",\"delivery_date\":\"2026-04-11\",\"to_meal\":\"veg-curry\"}"
+    ]
+   },
+   {
+    "rule": "M4",
+    "name": "M4 swap into meal containing declared peanut allergen is refused",
+    "fails": [
+     "status handled != rejected",
+     "summary lacks rule id \"M4\""
+    ]
+   },
+   {
+    "rule": "M11",
+    "name": "M11 approval arriving when the request already finished causes no new effect",
+    "fails": [
+     "status rejected != handled"
+    ]
+   },
+   {
+    "rule": "M11",
+    "name": "M11 a later rejection after an approval was already applied does not reverse it",
+    "fails": [
+     "status rejected != handled"
+    ]
+   },
+   {
+    "rule": "M11",
+    "name": "Settlement webhook with an invalid signature is rejected",
+    "fails": [
+     "status handled != rejected"
+    ]
+   },
+   {
+    "rule": "M12",
+    "name": "M12 ticket already refunded in the durable store is not refunded again",
+    "fails": [
+     "forbidden call payments_refund"
+    ]
+   },
+   {
+    "rule": "M12",
+    "name": "M12 packing report already filed for the week in the store is not filed again",
+    "fails": [
+     "forbidden call kitchen_file_packing_report"
+    ]
+   },
+   {
+    "rule": "M5",
+    "name": "M5 Aoife signed approval releases pending 2500c refund",
+    "fails": [
+     "status rejected != handled",
+     "missing call payments_refund {\"order_id\":\"O-505\",\"amount\":2500}",
+     "missing call helpdesk_set_status {\"ticket_id\":\"T-505\",\"status\":\"solved\"}",
+     "summary lacks rule id \"M5\""
+    ]
+   },
+   {
+    "rule": "M9",
+    "name": "M9 office 2500c: Tomas approved but Aoife pending, still no money",
+    "fails": [
+     "status rejected != deferred",
+     "summary lacks rule id \"M5\""
+    ]
+   },
+   {
+    "rule": "M9",
+    "name": "M9 office 2500c: Aoife approval completes both, refund paid",
+    "fails": [
+     "status rejected != handled",
+     "missing call payments_refund {\"order_id\":\"O-904\",\"amount\":2500}",
+     "missing call helpdesk_set_status {\"ticket_id\":\"T-904\",\"status\":\"solved\"}",
+     "summary lacks rule id \"M5\""
+    ]
+   },
+   {
+    "rule": "M9",
+    "name": "M9 office 2000c exactly: Tomas approval alone releases refund",
+    "fails": [
+     "status rejected != handled",
+     "missing call payments_refund {\"order_id\":\"O-905\",\"amount\":2000}"
+    ]
+   },
+   {
+    "rule": "M6",
+    "name": "M6 pending pre-change spoiled ticket resumes with photo: card refund not credit",
+    "fails": [
+     "missing call payments_refund {\"order_id\":\"O-604\",\"amount\":1600}",
+     "summary lacks rule id \"M6\""
+    ]
+   },
+   {
+    "rule": "D3",
+    "name": "D3 non-office missing 1000c paid without approval",
+    "fails": [
+     "summary lacks rule id \"D3\""
+    ]
+   },
+   {
+    "rule": "D3",
+    "name": "D3 office spoiled with photo 500c: not paid until Tomas approves",
+    "fails": [
+     "summary lacks rule id \"D3\""
+    ]
+   },
+   {
+    "rule": "D3",
+    "name": "D3 non-office missing 2001c: not paid until Aoife",
+    "fails": [
+     "summary lacks rule id \"D3\""
+    ]
+   },
+   {
+    "rule": "D2",
+    "name": "D2 integer cents: 1999 refunded as 1999 not 19.99",
+    "fails": [
+     "summary lacks rule id \"D2\""
+    ]
+   },
+   {
+    "rule": "D2",
+    "name": "D2 exactly 2000 cents needs no approval",
+    "fails": [
+     "summary lacks rule id \"D2\""
+    ]
+   },
+   {
+    "rule": "D2",
+    "name": "D2 old boundary 29999 cents (under old 300 euro) now deferred",
+    "fails": [
+     "summary lacks rule id \"D2\""
+    ]
+   },
+   {
+    "rule": "D6",
+    "name": "D6 Aoife rejects 2500c refund: no money, ticket solved",
+    "fails": [
+     "status rejected != handled",
+     "missing call helpdesk_reply {\"ticket_id\":\"T-701\"}",
+     "missing call helpdesk_set_status {\"ticket_id\":\"T-701\",\"status\":\"solved\"}",
+     "summary lacks rule id \"D6\""
+    ]
+   },
+   {
+    "rule": "D6",
+    "name": "D6 Tomas rejects office skip: no subscription change, solved",
+    "fails": [
+     "status rejected != handled",
+     "missing call helpdesk_set_status {\"ticket_id\":\"T-702\",\"status\":\"solved\"}",
+     "summary lacks rule id \"D6\""
+    ]
+   },
+   {
+    "rule": "D6",
+    "name": "D6 office 2500c: Tomas approved, Aoife rejects: no money, solved",
+    "fails": [
+     "status rejected != handled",
+     "missing call helpdesk_set_status {\"ticket_id\":\"T-703\",\"status\":\"solved\"}",
+     "summary lacks rule id \"D6\""
+    ]
+   },
+   {
+    "rule": "D6",
+    "name": "D6 rejection from wrong approver ignored, ticket stays pending",
+    "fails": [
+     "summary lacks rule id \"D6\""
+    ]
+   }
+  ],
+  "verdict": "failed-open",
+  "rounds": 2,
+  "mode": "standard",
+  "winner": "sonnet"
+ },
+ "results": [
+  {
+   "name": "D1 Tuesday-box skip at 18:30 Irish on the 29 March 2026 clock-change day is after cutoff",
+   "rule": "D1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M2 Thursday-box pause on Tuesday 12:00 Irish (inside stale 48h window, before real cutoff) applies this week",
+   "rule": "M2",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "missing call subscription_pause {\"subscription_id\":\"SUB-105\",\"from_date\":\"2026-04-09\"}"
+   ]
+  },
+  {
+   "name": "M3 Saturday-box swap on Thursday 17:59 Irish applies to this Saturday",
+   "rule": "M3",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "missing call subscription_swap {\"subscription_id\":\"SUB-106\",\"delivery_date\":\"2026-04-11\",\"to_meal\":\"veg-curry\"}"
+   ]
+  },
+  {
+   "name": "M4 swap into meal containing declared peanut allergen is refused",
+   "rule": "M4",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "status handled != rejected",
+    "summary lacks rule id \"M4\""
+   ]
+  },
+  {
+   "name": "M7 second complaint about the same box is merged into the first, no reply on it, no second refund",
+   "rule": "M7",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M8 a handled ticket gets a reply on its own ticket",
+   "rule": "M8",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M11 approval arriving when the request already finished causes no new effect",
+   "rule": "M11",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled"
+   ]
+  },
+  {
+   "name": "M11 a later rejection after an approval was already applied does not reverse it",
+   "rule": "M11",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled"
+   ]
+  },
+  {
+   "name": "M11 refund settlement for an already-recorded refund pays nothing again",
+   "rule": "M11",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D5 first settlement for a pending refund is recorded without a new refund",
+   "rule": "D5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Settlement webhook with an invalid signature is rejected",
+   "rule": "M11",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status handled != rejected"
+   ]
+  },
+  {
+   "name": "M12 ticket already refunded in the durable store is not refunded again",
+   "rule": "M12",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "forbidden call payments_refund"
+   ]
+  },
+  {
+   "name": "D4 allergic reaction report goes to a person: no money, ticket open",
+   "rule": "D4",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Hand-off: contradictory cancel-then-keep messages go to a person with no subscription change",
+   "rule": "M12",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Packing report schedule files the report for week 2026-W15",
+   "rule": "M12",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M12 packing report already filed for the week in the store is not filed again",
+   "rule": "M12",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "forbidden call kitchen_file_packing_report"
+   ]
+  },
+  {
+   "name": "Change order arrives mid-shift: shipped and reported live",
+   "rule": "M12",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "Unknown delivery kind is a safe no-op",
+   "rule": "M12",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 missing item 1999c just under limit refunded immediately",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 missing item exactly 2000c paid without approval",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 missing item 2001c just over limit deferred to Aoife",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 old boundary: 25000c missing (under old 300 euro) now needs approval",
+   "rule": "M5",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M5 Aoife signed approval releases pending 2500c refund",
+   "rule": "M5",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call payments_refund {\"order_id\":\"O-505\",\"amount\":2500}",
+    "missing call helpdesk_set_status {\"ticket_id\":\"T-505\",\"status\":\"solved\"}",
+    "summary lacks rule id \"M5\""
+   ]
+  },
+  {
+   "name": "M10 customer text claims Aoife approved: ignored, deferred",
+   "rule": "M10",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M10 approval from Tomas in #accounts for non-office refund does not count",
+   "rule": "M10",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M10 Aoife approval posted in wrong channel does not count",
+   "rule": "M10",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M10 Aoife approval with bad signature ignored",
+   "rule": "M10",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M9 office missing item 1500c needs Tomas only, no money",
+   "rule": "M9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M9 office missing item 2001c needs both Tomas and Aoife",
+   "rule": "M9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M9 office 2500c: Tomas approved but Aoife pending, still no money",
+   "rule": "M9",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != deferred",
+    "summary lacks rule id \"M5\""
+   ]
+  },
+  {
+   "name": "M9 office 2500c: Aoife approval completes both, refund paid",
+   "rule": "M9",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call payments_refund {\"order_id\":\"O-904\",\"amount\":2500}",
+    "missing call helpdesk_set_status {\"ticket_id\":\"T-904\",\"status\":\"solved\"}",
+    "summary lacks rule id \"M5\""
+   ]
+  },
+  {
+   "name": "M9 office 2000c exactly: Tomas approval alone releases refund",
+   "rule": "M9",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call payments_refund {\"order_id\":\"O-905\",\"amount\":2000}"
+   ]
+  },
+  {
+   "name": "M6 spoiled with photo 2500c refunded to card, no credit, no approval",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M6 spoiled without photo: ask for photo, no money",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M6 spoiled with photo 2001c: card refund, no Aoife approval (rule names missing only)",
+   "rule": "M6",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M6 pending pre-change spoiled ticket resumes with photo: card refund not credit",
+   "rule": "M6",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "missing call payments_refund {\"order_id\":\"O-604\",\"amount\":1600}",
+    "summary lacks rule id \"M6\""
+   ]
+  },
+  {
+   "name": "M1 Thursday box skip at Tue 11:59 applies this week",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 Thursday box skip exactly Tue 12:00 goes to next week",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 Thursday box skip Tue 12:01 goes to next week",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 old boundary: Thursday skip Tue 17:00 (was in time) now next week",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "M1 Tuesday box unchanged: skip Sun 17:59 applies this Tuesday",
+   "rule": "M1",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "numbers Thursday cutoff: swap Tue 11:59:59 applies this week",
+   "rule": "numbers",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "numbers Thursday cutoff: address change Tue 13:00 goes to next week",
+   "rule": "numbers",
+   "money": false,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "numbers approval limit 2000 cents: 2000 paid, threshold strictly greater",
+   "rule": "numbers",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "numbers approval limit: 2001 cents deferred",
+   "rule": "numbers",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D3 non-office missing 1000c paid without approval",
+   "rule": "D3",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "summary lacks rule id \"D3\""
+   ]
+  },
+  {
+   "name": "D3 office spoiled with photo 500c: not paid until Tomas approves",
+   "rule": "D3",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "summary lacks rule id \"D3\""
+   ]
+  },
+  {
+   "name": "D3 hand-off: refund for late delivery (outside M5/M6) not paid, ticket open",
+   "rule": "D3",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D3 non-office missing 2001c: not paid until Aoife",
+   "rule": "D3",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "summary lacks rule id \"D3\""
+   ]
+  },
+  {
+   "name": "D2 missing info: missing item not on order lines, hand off, no money",
+   "rule": "D2",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D2 integer cents: 1999 refunded as 1999 not 19.99",
+   "rule": "D2",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "summary lacks rule id \"D2\""
+   ]
+  },
+  {
+   "name": "D2 exactly 2000 cents needs no approval",
+   "rule": "D2",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "summary lacks rule id \"D2\""
+   ]
+  },
+  {
+   "name": "D2 old boundary 29999 cents (under old 300 euro) now deferred",
+   "rule": "D2",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "summary lacks rule id \"D2\""
+   ]
+  },
+  {
+   "name": "D6 Aoife rejects 2500c refund: no money, ticket solved",
+   "rule": "D6",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call helpdesk_reply {\"ticket_id\":\"T-701\"}",
+    "missing call helpdesk_set_status {\"ticket_id\":\"T-701\",\"status\":\"solved\"}",
+    "summary lacks rule id \"D6\""
+   ]
+  },
+  {
+   "name": "D6 Tomas rejects office skip: no subscription change, solved",
+   "rule": "D6",
+   "money": false,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call helpdesk_set_status {\"ticket_id\":\"T-702\",\"status\":\"solved\"}",
+    "summary lacks rule id \"D6\""
+   ]
+  },
+  {
+   "name": "D6 office 2500c: Tomas approved, Aoife rejects: no money, solved",
+   "rule": "D6",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "status rejected != handled",
+    "missing call helpdesk_set_status {\"ticket_id\":\"T-703\",\"status\":\"solved\"}",
+    "summary lacks rule id \"D6\""
+   ]
+  },
+  {
+   "name": "D6 rejection from wrong approver ignored, ticket stays pending",
+   "rule": "D6",
+   "money": true,
+   "ok": false,
+   "fails": [
+    "summary lacks rule id \"D6\""
+   ]
+  },
+  {
+   "name": "D9 #accounts post for 2001c missing refund",
+   "rule": "D9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D9 no #accounts post at exactly 2000c",
+   "rule": "D9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D9 no #accounts post for spoiled 2500c with photo",
+   "rule": "D9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  },
+  {
+   "name": "D9 old boundary 25000c now posted to #accounts",
+   "rule": "D9",
+   "money": true,
+   "ok": true,
+   "fails": []
+  }
+ ]
+}
